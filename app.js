@@ -118,6 +118,7 @@
       cardReasons: 'Motivos',
       cardNoReasons: 'Sin señales claras, pero verifica siempre.',
       cardFooter: 'Analizado en el dispositivo con Escudo Privado',
+      useLast: 'Usar la última foto',
       clearAll: 'Borrar todo',
       clearAllConfirm: 'Se borrarán las fotos, textos y contraseñas de esta página. ¿Continuar?',
       clearedMsg: 'Todo borrado de la memoria de esta página.',
@@ -339,6 +340,7 @@
       cardReasons: 'وجوہات',
       cardNoReasons: 'کوئی واضح علامت نہیں، پھر بھی تصدیق کریں۔',
       cardFooter: 'Escudo Privado کے ذریعے آلے پر جانچا گیا',
+      useLast: 'پچھلی تصویر استعمال کریں',
       clearAll: 'سب کچھ صاف کریں',
       clearAllConfirm: 'اس صفحے کی تصاویر، متن اور پاس ورڈز ہٹا دیے جائیں گے۔ جاری رکھیں؟',
       clearedMsg: 'اس صفحے کی میموری سے سب کچھ صاف ہو گیا۔',
@@ -560,6 +562,7 @@
       cardReasons: 'Reasons',
       cardNoReasons: 'No clear signs, but always verify.',
       cardFooter: 'Checked on-device with Escudo Privado',
+      useLast: 'Use last photo',
       clearAll: 'Clear everything',
       clearAllConfirm: 'This removes the photos, text and passwords from this page. Continue?',
       clearedMsg: 'Everything cleared from this page\'s memory.',
@@ -743,6 +746,7 @@
    * 3. STATE & SMALL HELPERS
    * ======================================================================= */
   const state = {
+    lastPhoto: null, // session-only memory of the last photo; never stored
     lang: DEFAULT_LANG,
     theme: 'light',
     tab: 'dni',
@@ -970,11 +974,26 @@
     return out;
   }
 
+  /* Remembers the last photo in memory so it can move between tools. */
+  function setLastPhoto(file) {
+    state.lastPhoto = file;
+    refreshUseLast();
+  }
+
+  /* Shows a "use last photo" button only in tools that have no image yet. */
+  function refreshUseLast() {
+    const has = !!state.lastPhoto;
+    $('#dniUseLast').hidden = !(has && !state.dni.original);
+    $('#metaUseLast').hidden = !(has && !state.meta.file);
+    $('#redactUseLast').hidden = !(has && !state.redact.original);
+  }
+
   async function loadDniFile(file) {
     try {
       const img = await readFileAsImage(file);
       const original = makeWorkingCanvas(img);
       Object.assign(state.dni, { original, w: original.width, h: original.height, canaryId: randomCode(6) });
+      setLastPhoto(file);
       setMsg('#dniMsg', '');
       $('#dniEmpty').hidden = true;
       $('#previewCanvas').hidden = false;
@@ -1570,6 +1589,7 @@
 
   async function loadMetaFile(file) {
     state.meta = { file, exif: null, clean: null };
+    setLastPhoto(file);
     setMsg('#metaMsg', '');
     $('#metaStripBox').hidden = false;
     $('#metaDownload').hidden = true;
@@ -1888,6 +1908,7 @@
       const img = await readFileAsImage(file);
       const original = makeWorkingCanvas(img);
       Object.assign(state.redact, { original, w: original.width, h: original.height, rects: [], showOriginal: false });
+      setLastPhoto(file);
       setMsg('#redactMsg', '');
       $('#redactEmpty').hidden = true;
       $('#redactCanvas').hidden = false;
@@ -2161,6 +2182,8 @@
     setMsg('#redactMsg', '');
 
     state.scoreCard = null;
+    state.lastPhoto = null;
+    refreshUseLast();
     restartQuiz();
 
     const g = $('#globalMsg');
@@ -2286,6 +2309,9 @@
       if (file) loadMetaFile(file);
     });
     $('#metaStrip').addEventListener('click', stripMetadata);
+    $('#dniUseLast').addEventListener('click', () => { if (state.lastPhoto) loadDniFile(state.lastPhoto); });
+    $('#metaUseLast').addEventListener('click', () => { if (state.lastPhoto) loadMetaFile(state.lastPhoto); });
+    $('#redactUseLast').addEventListener('click', () => { if (state.lastPhoto) loadRedactFile(state.lastPhoto); });
     $('#metaDownload').addEventListener('click', () => {
       if (state.meta.clean) downloadBlob(state.meta.clean, `escudo-sin-metadatos-${Date.now()}.jpg`);
     });
