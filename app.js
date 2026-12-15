@@ -1837,7 +1837,8 @@
 
   function paintRedacted(ctx, s) {
     ctx.drawImage(s.original, 0, 0, s.w, s.h);
-    const block = Math.max(6, Math.round(Math.min(s.w, s.h) / 36));
+    // Coarse blocks: fine pixelation can leave text or faces readable on large photos.
+    const block = Math.max(12, Math.round(Math.min(s.w, s.h) / 28));
     for (const r of s.rects) {
       if (r.mode === 'bar') {
         ctx.fillStyle = '#000000';
