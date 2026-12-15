@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="es" dir="ltr" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0f766e">
+  <meta name="description" content="Escudo Privado: herramientas de privacidad que funcionan 100% en tu dispositivo.">
+  <meta name="referrer" content="no-referrer">
+  <title>Escudo Privado</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Noto+Nastaliq+Urdu:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <header class="app-header">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 48 48" aria-hidden="true">
+        <path d="M24 4 L40 10 V24 C40 34 33 41 24 44 C15 41 8 34 8 24 V10 Z" fill="currentColor"/>
+        <polyline points="17,24 22,29 31,19" fill="none" stroke="var(--logo-check, #fff)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <div>
+        <h1 data-i18n="appName">Escudo Privado</h1>
+        <p class="brand-sub" data-i18n="appSub">Kit de privacidad 100% local</p>
+      </div>
+    </div>
+
+    <div class="header-actions">
+      <div class="lang-switch" role="group" data-i18n-aria="langLabel" aria-label="Idioma">
+        <button type="button" data-lang="es" aria-pressed="true">ES</button>
+        <button type="button" data-lang="ur" aria-pressed="false" class="urdu-btn">اردو</button>
+        <button type="button" data-lang="en" aria-pressed="false">EN</button>
+      </div>
+      <button id="themeToggle" type="button" class="icon-btn" data-i18n-aria="themeToggle" aria-label="Cambiar tema claro/oscuro">◐</button>
+    </div>
+  </header>
+
+  <main class="container">
+
+    <section class="privacy-badge" aria-labelledby="privacyTitle">
+      <div class="badge-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2" fill="currentColor"/><path d="M8 11V7a4 4 0 0 1 8 0v4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+      </div>
+      <div>
+        <strong id="privacyTitle" data-i18n="privacyTitle">Privacidad total en tu dispositivo</strong>
+        <p data-i18n="privacyText">Cero archivos y cero enlaces salen de tu teléfono.</p>
+      </div>
+    </section>
+
+    <nav class="tabs" role="tablist" aria-label="Herramientas">
+      <button type="button" role="tab" class="tab" id="tab-dni" data-tab="dni" aria-controls="panel-dni" aria-selected="true" data-i18n="tabDni">Marca de agua DNI</button>
+      <button type="button" role="tab" class="tab" id="tab-link" data-tab="link" aria-controls="panel-link" aria-selected="false" tabindex="-1" data-i18n="tabLink">Inspector de enlaces</button>
+    </nav>
+
+    <!-- ===================== MODULE 1: DNI WATERMARK ===================== -->
+    <section id="panel-dni" class="panel" role="tabpanel" aria-labelledby="tab-dni">
+      <div class="card">
+        <h2 data-i18n="dniTitle">Protege tu documento</h2>
+        <p class="muted" data-i18n="dniHelp">Sube una foto de tu DNI o pasaporte.</p>
+
+        <div class="btn-row">
+          <label class="btn btn-primary">
+            <span data-i18n="pickGallery">Elegir de la galería</span>
+            <input id="fileGallery" class="sr-only" type="file" accept="image/*">
+          </label>
+          <label class="btn btn-secondary">
+            <span data-i18n="pickCamera">Usar la cámara</span>
+            <input id="fileCamera" class="sr-only" type="file" accept="image/*" capture="environment">
+          </label>
+        </div>
+
+        <div class="canvas-wrap">
+          <p id="dniEmpty" class="muted empty" data-i18n="noImage">Aún no has seleccionado ninguna imagen.</p>
+          <canvas id="previewCanvas" hidden aria-label="Vista previa de la imagen protegida"></canvas>
+        </div>
+        <p id="dniMsg" class="msg" role="status" aria-live="polite"></p>
+      </div>
+
+      <div class="card" id="controls" hidden>
+        <label class="field">
+          <span data-i18n="wmText">Texto de la marca de agua</span>
+          <input id="wmText" type="text" maxlength="80" autocomplete="off" data-i18n-placeholder="wmDefault" placeholder="COPIA NO VÁLIDA - SOLO TRÁMITE">
+        </label>
+
+        <div class="field">
+          <span class="field-head">
+            <span data-i18n="opacity">Opacidad</span>
+            <output id="opacityOut">50%</output>
+          </span>
+          <input id="opacity" type="range" min="10" max="90" step="5" value="50">
+        </div>
+
+        <div class="field">
+          <span class="field-head">
+            <span data-i18n="fontSize">Tamaño de letra</span>
+            <output id="sizeOut">6%</output>
+          </span>
+          <input id="fontSize" type="range" min="2" max="14" step="0.5" value="6">
+        </div>
+
+        <div class="field">
+          <span data-i18n="color">Color del texto</span>
+          <div class="swatches" role="group">
+            <button type="button" class="swatch" data-color="#e11d48" style="--c:#e11d48" aria-pressed="true" data-i18n-aria="colorRed" aria-label="Rojo"></button>
+            <button type="button" class="swatch" data-color="#ffffff" style="--c:#ffffff" aria-pressed="false" data-i18n-aria="colorWhite" aria-label="Blanco"></button>
+            <button type="button" class="swatch" data-color="#000000" style="--c:#000000" aria-pressed="false" data-i18n-aria="colorBlack" aria-label="Negro"></button>
+            <label class="custom-color">
+              <span class="sr-only" data-i18n="customColor">Color personalizado</span>
+              <input id="customColor" type="color" value="#e11d48" data-i18n-title="customColor" title="Color personalizado">
+            </label>
+          </div>
+        </div>
+
+        <label class="switch-row">
+          <input id="grayscale" type="checkbox">
+          <span class="switch-track" aria-hidden="true"></span>
+          <span data-i18n="grayscale">Convertir a blanco y negro (recomendado)</span>
+        </label>
+
+        <button id="downloadBtn" type="button" class="btn btn-primary btn-block" disabled data-i18n="download">Descargar imagen protegida</button>
+        <p class="muted small" data-i18n="metaNote">La imagen se redibuja en un lienzo, así se eliminan los metadatos.</p>
+      </div>
+    </section>
+
+    <!-- ===================== MODULE 2: LINK INSPECTOR ===================== -->
+    <section id="panel-link" class="panel" role="tabpanel" aria-labelledby="tab-link" hidden>
+      <div class="card">
+        <h2 data-i18n="linkTitle">Revisa un enlace sospechoso</h2>
+        <p class="muted" data-i18n="linkHelp">Pega el enlace o el mensaje completo recibido por SMS o WhatsApp.</p>
+
+        <label class="field">
+          <span data-i18n="linkLabel">Enlace o mensaje</span>
+          <div class="input-row">
+            <input id="linkInput" type="text" dir="ltr" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" data-i18n-placeholder="linkPlaceholder" placeholder="Pega aquí el enlace...">
+            <button id="pasteBtn" type="button" class="btn btn-secondary" data-i18n="paste">Pegar</button>
+          </div>
+        </label>
+
+        <div class="btn-row">
+          <button id="analyzeBtn" type="button" class="btn btn-primary" data-i18n="analyze">Analizar</button>
+          <button id="clearBtn" type="button" class="btn btn-ghost" data-i18n="clear">Borrar</button>
+        </div>
+        <p id="linkMsg" class="msg" role="status" aria-live="polite"></p>
+      </div>
+
+      <div id="linkResult" class="card result" hidden aria-live="polite"></div>
+    </section>
+
+  </main>
+
+  <footer class="app-footer">
+    <p data-i18n="footer">Sin servidores · Sin rastreadores · Sin cuentas</p>
+  </footer>
+
+  <script src="app.js" defer></script>
+</body>
+</html>
