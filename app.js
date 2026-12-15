@@ -118,6 +118,9 @@
       cardReasons: 'Motivos',
       cardNoReasons: 'Sin señales claras, pero verifica siempre.',
       cardFooter: 'Analizado en el dispositivo con Escudo Privado',
+      clearAll: 'Borrar todo',
+      clearAllConfirm: 'Se borrarán las fotos, textos y contraseñas de esta página. ¿Continuar?',
+      clearedMsg: 'Todo borrado de la memoria de esta página.',
       verifyTitle: 'Compruébalo tú mismo',
       verifyStep1: 'Abre las herramientas de desarrollador de tu navegador y ve a la pestaña «Red» (Network).',
       verifyStep2: 'Usa las herramientas: sube una foto, analiza un mensaje, cifra un texto.',
@@ -336,6 +339,9 @@
       cardReasons: 'وجوہات',
       cardNoReasons: 'کوئی واضح علامت نہیں، پھر بھی تصدیق کریں۔',
       cardFooter: 'Escudo Privado کے ذریعے آلے پر جانچا گیا',
+      clearAll: 'سب کچھ صاف کریں',
+      clearAllConfirm: 'اس صفحے کی تصاویر، متن اور پاس ورڈز ہٹا دیے جائیں گے۔ جاری رکھیں؟',
+      clearedMsg: 'اس صفحے کی میموری سے سب کچھ صاف ہو گیا۔',
       verifyTitle: 'خود جانچیں',
       verifyStep1: 'اپنے براؤزر کے ڈویلپر ٹولز کھولیں اور «Network» (نیٹ ورک) ٹیب پر جائیں۔',
       verifyStep2: 'ٹولز استعمال کریں: تصویر اپلوڈ کریں، پیغام جانچیں، متن خفیہ کریں۔',
@@ -554,6 +560,9 @@
       cardReasons: 'Reasons',
       cardNoReasons: 'No clear signs, but always verify.',
       cardFooter: 'Checked on-device with Escudo Privado',
+      clearAll: 'Clear everything',
+      clearAllConfirm: 'This removes the photos, text and passwords from this page. Continue?',
+      clearedMsg: 'Everything cleared from this page\'s memory.',
       verifyTitle: 'Check it yourself',
       verifyStep1: 'Open your browser\'s developer tools and go to the Network tab.',
       verifyStep2: 'Use the tools: upload a photo, analyze a message, encrypt some text.',
@@ -2102,6 +2111,63 @@
     logUsage('privacy_score');
   }
 
+  /* Removes every photo, text, password and result from this page, and frees
+     canvas memory. Nothing is stored, so there is nothing to clear on disk. */
+  function clearEverything() {
+    if (!window.confirm(t('clearAllConfirm'))) return;
+
+    state.dni = { ...state.dni, original: null, base: null, w: 0, h: 0, canaryId: '' };
+    const dni = $('#previewCanvas');
+    dni.width = 1; dni.height = 1; dni.hidden = true;
+    $('#dniEmpty').hidden = false;
+    $('#controls').hidden = true;
+    $('#downloadBtn').disabled = true;
+    $('#wmText').value = '';
+    $('#canaryName').value = '';
+    setMsg('#dniMsg', '');
+
+    $('#linkInput').value = '';
+    state.link = { raw: '', res: null };
+    state.card = null;
+    const card = $('#cardPreview');
+    card.width = 1; card.height = 1; card.hidden = true;
+    setMsg('#linkMsg', '');
+    renderLink();
+
+    state.meta = { file: null, exif: null, clean: null };
+    $('#metaFile').value = '';
+    $('#metaResult').hidden = true;
+    $('#metaStripBox').hidden = true;
+    $('#metaBefore').textContent = '—';
+    $('#metaAfter').textContent = '—';
+    setMsg('#metaMsg', '');
+
+    $('#stashPass').value = '';
+    $('#stashInput').value = '';
+    $('#stashOutput').value = '';
+    const stashMsg = $('#stashMsg');
+    stashMsg.className = 'msg';
+    stashMsg.textContent = '';
+
+    $('#crackInput').value = '';
+    renderCrack();
+
+    state.redact = { ...state.redact, original: null, w: 0, h: 0, rects: [], showOriginal: false };
+    const red = $('#redactCanvas');
+    red.width = 1; red.height = 1; red.hidden = true;
+    $('#redactEmpty').hidden = false;
+    ['#redactCompare', '#redactUndo', '#redactClear', '#redactDownload'].forEach((sel) => { $(sel).disabled = true; });
+    updateRedactLabels();
+    setMsg('#redactMsg', '');
+
+    state.scoreCard = null;
+    restartQuiz();
+
+    const g = $('#globalMsg');
+    g.textContent = t('clearedMsg');
+    setTimeout(() => { g.textContent = ''; }, 4000);
+  }
+
   function restartQuiz() {
     state.score = { index: 0, answers: [], done: false };
     renderQuiz();
@@ -2304,6 +2370,7 @@
 
     // 7. Privacy score
     $('#scoreRestart').addEventListener('click', restartQuiz);
+    $('#clearAllBtn').addEventListener('click', clearEverything);
     $('#scoreShare').addEventListener('click', onScoreShare);
     $('#scoreDownload').addEventListener('click', onScoreDownload);
   }
