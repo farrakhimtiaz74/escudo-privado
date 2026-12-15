@@ -1,33 +1,47 @@
 /* =========================================================================
    Escudo Privado — app.js
-   100% client-side. Images are processed with the Canvas API, links are
-   analysed with the URL API and regular expressions. Nothing is uploaded.
+   100% client-side: Canvas, URL, FileReader, Web Crypto (PBKDF2 + AES-GCM)
+   and a pure-JS JPEG/EXIF reader. Nothing is uploaded.
+   The optional anonymous usage counter is at the bottom of this file.
    ========================================================================= */
 
 (() => {
   'use strict';
 
   /* =======================================================================
-   * 1. TRANSLATIONS (ES default · UR · EN)
+   * 1. TRANSLATIONS — ES (default) · UR · EN  (single dictionary)
    * ======================================================================= */
   const DICT = {
     es: {
       appName: 'Escudo Privado',
       appSub: 'Kit de privacidad 100% local',
       privacyTitle: 'Privacidad total en tu dispositivo',
-      privacyText: 'Cero archivos y cero enlaces salen de tu teléfono. Todo se procesa dentro de tu navegador. No subimos, no guardamos y no rastreamos nada.',
-      tabDni: 'Marca de agua DNI',
-      tabLink: 'Inspector de enlaces',
+      privacyText: 'Cero archivos y cero enlaces salen de tu teléfono. Todo se procesa en tu navegador. No subimos, no guardamos y no rastreamos nada.',
       langLabel: 'Idioma',
       themeToggle: 'Cambiar tema claro/oscuro',
       footer: 'Sin servidores · Sin rastreadores · Sin cuentas',
       updateText: 'Hay una nueva versión disponible.',
       updateBtn: 'Actualizar',
-
-      dniTitle: 'Protege tu documento',
-      dniHelp: 'Sube una foto de tu DNI o pasaporte. Se añadirá una marca de agua antifraude antes de compartirla.',
       pickGallery: 'Elegir de la galería',
       pickCamera: 'Usar la cámara',
+      pickPhoto: 'Elegir foto',
+      download: 'Descargar',
+      errorImage: 'No se pudo leer esa imagen. Prueba con otra.',
+      downloadError: 'No se pudo generar el archivo.',
+      share: 'Compartir',
+      copy: 'Copiar',
+      copied: '¡Copiado!',
+
+      tabDni: 'Marca DNI',
+      tabLink: 'Enlaces',
+      tabMeta: 'Metadatos',
+      tabStash: 'Secretos',
+      tabCrack: 'Contraseña',
+      tabRedact: 'Difuminar',
+      tabScore: 'Mi score',
+
+      dniTitle: 'Protege tu documento',
+      dniHelp: 'Sube una foto de tu DNI o pasaporte. Se estampa una marca antifraude y una etiqueta de rastreo antes de compartirla.',
       noImage: 'Aún no has seleccionado ninguna imagen.',
       wmText: 'Texto de la marca de agua',
       wmDefault: 'COPIA NO VÁLIDA - SOLO TRÁMITE',
@@ -39,33 +53,48 @@
       colorWhite: 'Blanco',
       colorBlack: 'Negro',
       grayscale: 'Convertir a blanco y negro (recomendado)',
-      download: 'Descargar imagen protegida',
       metaNote: 'La imagen se redibuja en un lienzo, así se eliminan los metadatos (GPS, fecha, modelo de cámara).',
-      errorImage: 'No se pudo leer esa imagen. Prueba con otra.',
-      downloadError: 'No se pudo generar la imagen protegida.',
+      canaryLabel: 'Etiqueta de rastreo (destinatario o uso)',
+      canaryPlaceholder: 'Ej.: Banco Santander, alquiler del piso',
+      canaryHelp: 'Se estampa un código único con el destinatario y la fecha. Si el documento se filtra, sabrás de dónde salió.',
+      canaryId: 'ID',
+      chipBank: 'Banco',
+      chipRent: 'Alquiler',
+      chipJob: 'Empleo',
+      chipProcedure: 'Trámite',
 
-      linkTitle: 'Revisa un enlace sospechoso',
-      linkHelp: 'Pega el enlace o el mensaje completo recibido por SMS o WhatsApp. El análisis se hace aquí mismo.',
-      linkLabel: 'Enlace o mensaje',
-      linkPlaceholder: 'Pega aquí el enlace...',
+      linkTitle: 'Revisa un mensaje o enlace sospechoso',
+      linkHelp: 'Pega el mensaje completo o el enlace recibido por SMS o WhatsApp. El análisis se hace aquí mismo.',
+      linkLabel: 'Mensaje o enlace',
+      linkPlaceholder: 'Pega aquí el mensaje o el enlace...',
       paste: 'Pegar',
       analyze: 'Analizar',
       clear: 'Borrar',
-      pasteUnsupported: 'Tu navegador no permite leer el portapapeles. Pega el enlace manualmente.',
+      pasteUnsupported: 'Tu navegador no permite leer el portapapeles. Pega el texto manualmente.',
       pasteEmpty: 'El portapapeles está vacío.',
-      pasteDone: 'Enlace pegado y analizado.',
-      noUrl: 'No se encontró ningún enlace en el texto.',
+      pasteDone: 'Texto pegado y analizado.',
+      noUrl: 'No hay nada que analizar: pega un mensaje o un enlace.',
+      sampleLabel: 'Prueba con un ejemplo:',
+      sampleBank: 'Banco',
+      sampleDelivery: 'Paquete',
+      sampleIp: 'Premio',
+      sampleSafe: 'Factura',
+      sampleBankText: 'BBVA: tu cuenta será bloqueada hoy. Verifica tus datos urgentemente: http://bbva-seguridad.xyz/login',
+      sampleDeliveryText: 'Correos: tu paquete está retenido. Paga 1,99 € para liberarlo: https://correos-envio.top/pago',
+      sampleIpText: 'Felicidades, has ganado un premio gratis. Reclámalo ya: http://185.23.11.9/gana',
+      sampleSafeText: 'Iberdrola: tu factura de luz ya está disponible: https://www.iberdrola.es/facturas',
       riskTitle: 'Nivel de riesgo',
       riskLow: 'Riesgo bajo',
       riskMedium: 'Riesgo medio',
       riskHigh: 'Riesgo alto',
-      flagsTitle: 'Señales detectadas',
       noFlags: 'No se detectaron señales de alerta. Aun así, no introduzcas datos personales sin verificar.',
+      flagsTitle: 'Señales detectadas',
+      highlightTitle: 'Texto analizado',
+      highlightLegend: 'Enlace · Palabras de presión',
       host: 'Dominio',
       protocol: 'Protocolo',
       normalizedUrl: 'URL normalizada',
       advice: 'Consejo: ningún banco, Correos, la DGT o la Seguridad Social piden contraseñas, códigos OTP o datos de tarjeta a través de enlaces. Ante la duda, escribe tú mismo la dirección oficial.',
-
       flagNoProtocol: 'El enlace no indica protocolo (https). No es posible confirmar que la conexión esté cifrada.',
       flagHttp: 'Conexión sin cifrar (HTTP): los datos pueden ser vistos o alterados.',
       flagUserinfo: 'Contiene el símbolo "@": truco para ocultar el dominio real.',
@@ -77,26 +106,147 @@
       flagHyphens: 'Muchos guiones en el dominio ({count}), común en webs fraudulentas.',
       flagBrand: 'Parece ser de {brand}, pero el dominio no es oficial.',
       flagTypo: 'El dominio imita a {brand} (letras cambiadas o añadidas).',
-      flagKeywords: 'Palabras de urgencia o verificación en el enlace: {words}.'
+      flagKeywords: 'Palabras de urgencia o verificación en la dirección: {words}.',
+      flagTrigger: 'Frase típica de estafa ({cat}): «{word}».',
+      trigUrgency: 'urgencia',
+      trigThreat: 'amenaza',
+      trigMoney: 'dinero',
+      trigData: 'datos sensibles',
+      cardBtn: 'Crear tarjeta de alerta',
+      cardTitle: 'Alerta de estafa',
+      cardRiskLabel: 'Nivel de riesgo',
+      cardReasons: 'Motivos',
+      cardNoReasons: 'Sin señales claras, pero verifica siempre.',
+      cardFooter: 'Analizado en el dispositivo con Escudo Privado',
+
+      metaTitle: 'Qué revela tu foto',
+      metaHelp: 'Lee los datos ocultos (EXIF) de una foto JPEG sin subirla, y elimínalos antes de compartir.',
+      metaNoExif: 'Esta foto no contiene datos EXIF.',
+      metaNotJpeg: 'Este archivo no es JPEG, así que no tiene EXIF estándar.',
+      metaReadError: 'No se pudieron leer los metadatos.',
+      metaMake: 'Fabricante',
+      metaModel: 'Modelo',
+      metaDate: 'Fecha de captura',
+      metaGps: 'Ubicación GPS',
+      metaNoGps: 'Sin ubicación GPS. ✔',
+      metaMap: 'Ver en el mapa',
+      metaWarnGps: 'Esta foto revela dónde estabas. Elimínalo antes de compartirla.',
+      metaStrip: 'Eliminar metadatos y generar copia',
+      metaSizeBefore: 'Antes',
+      metaSizeAfter: 'Después',
+      metaStripDownload: 'Descargar copia limpia',
+
+      stashTitle: 'Caja fuerte de texto',
+      stashHelp: 'Cifra una nota (PIN, clave Wi-Fi) con una contraseña tuya. Usa AES-GCM con PBKDF2. Sin la contraseña no se puede leer.',
+      modeEncrypt: 'Cifrar',
+      modeDecrypt: 'Descifrar',
+      formatText: 'Texto',
+      formatEmoji: 'Emoji 😀',
+      passLabel: 'Contraseña (passphrase)',
+      passPlaceholder: 'Mínimo 6 caracteres',
+      inputLabelEnc: 'Texto a cifrar',
+      inputLabelDec: 'Texto cifrado o emojis',
+      inputPlaceholderEnc: 'Ej.: PIN de la tarjeta 4821',
+      inputPlaceholderDec: 'Pega aquí el texto cifrado',
+      outputLabel: 'Resultado',
+      runEnc: 'Cifrar',
+      runDec: 'Descifrar',
+      stashNeedPass: 'La contraseña debe tener al menos 6 caracteres.',
+      stashNoInput: 'Escribe un texto primero.',
+      stashDecryptFail: 'No se pudo descifrar: contraseña incorrecta o texto dañado.',
+      stashBadEmoji: 'Este texto de emojis no es válido.',
+
+      crackTitle: 'Medidor de fuerza de contraseñas',
+      crackWarn: 'No escribas contraseñas reales que uses. Prueba muestras o genera una nueva. Nada se guarda ni se envía.',
+      crackLabel: 'Contraseña de prueba',
+      crackPlaceholder: 'Ej.: Tr3s-Gatos!',
+      crackGen: 'Generar segura',
+      crackClear: 'Borrar',
+      crackTimeLabel: 'Tiempo estimado para descifrarla',
+      crackEntropyLabel: 'Combinaciones posibles',
+      crackRateNote: 'Supone 100 mil millones de intentos por segundo (GPU con hash rápido). Cifras aproximadas.',
+      crackInstant: 'Instantáneo',
+      crackCommon: 'Está en la lista de contraseñas más usadas: se descifra al instante.',
+      unitSec: 'segundos',
+      unitMin: 'minutos',
+      unitHour: 'horas',
+      unitDay: 'días',
+      unitYear: 'años',
+      unitCentury: 'siglos',
+      crackTipsTitle: 'Consejos',
+      tipLength: 'Usa al menos 14 caracteres; la longitud pesa más que los símbolos.',
+      tipMix: 'Mezcla mayúsculas, minúsculas, números y símbolos.',
+      tipCommon: 'Evita palabras y patrones famosos (123456, password, nombres).',
+      tipPhrase: 'Una frase de 4-5 palabras aleatorias es fácil de recordar y muy fuerte.',
+      tipManager: 'Usa un gestor de contraseñas y una distinta para cada cuenta.',
+      tipTwoFactor: 'Activa la verificación en dos pasos en las cuentas importantes.',
+
+      redactTitle: 'Tapa datos sensibles',
+      redactHelp: 'Arrastra sobre el rostro, el teléfono, el IBAN o el DNI para pixelarlo o taparlo. Todo ocurre en tu dispositivo.',
+      redactNeedImage: 'Carga una foto primero.',
+      redactModePixel: 'Pixelar',
+      redactModeBar: 'Barra negra',
+      redactCompare: 'Ver original',
+      redactCompareBack: 'Ver censurado',
+      redactUndo: 'Deshacer',
+      redactClear: 'Quitar todo',
+      redactHint: 'Consejo: cubre con holgura; a veces una zona pequeña pixelada se puede leer.',
+      redactDownload: 'Descargar imagen censurada',
+
+      scoreTitle: 'Tu puntuación de privacidad',
+      scoreHelp: '8 preguntas sobre tus hábitos. Solo tú ves el resultado.',
+      scoreQuestion: 'Pregunta {n} de {total}',
+      scoreOf: 'de 100',
+      scoreRestart: 'Repetir el test',
+      scoreTipsTitle: 'Mejoras para ti',
+      scoreTipsNone: '¡Excelente! Mantén estos hábitos.',
+      rankNovice: 'Novato',
+      rankApprentice: 'Aprendiz',
+      rankGuardian: 'Guardián',
+      rankMaster: 'Escudo Maestro',
+      scoreCardCaption: 'Mi puntuación de privacidad',
+      quiz: [
+        { q: '¿Cómo compartes una foto de tu DNI?', o: ['Por WhatsApp, sin marca ni etiqueta', 'Solo para un trámite concreto, sin marca', 'Con marca de agua y etiqueta de rastreo'], tip: 'Pon marca de agua y una etiqueta de destinatario antes de enviar tu DNI.' },
+        { q: '¿Reutilizas contraseñas entre cuentas?', o: ['Sí, casi siempre', 'A veces', 'No, cada cuenta tiene la suya'], tip: 'Un gestor de contraseñas te permite tener una distinta para cada cuenta.' },
+        { q: 'Recibes un SMS urgente con un enlace. ¿Qué haces?', o: ['Hago clic enseguida', 'Lo pregunto a alguien', 'Reviso el dominio y llamo al número oficial'], tip: 'Ante un enlace urgente, escribe la web oficial tú mismo y no hagas clic.' },
+        { q: '¿Usas verificación en dos pasos?', o: ['No', 'En algunas cuentas', 'Sí, en las importantes'], tip: 'Activa la verificación en dos pasos en correo, banca y redes.' },
+        { q: '¿Sabes que las fotos pueden guardar tu ubicación?', o: ['No lo sabía', 'Lo sé, pero no lo reviso', 'Quito los metadatos antes de compartir'], tip: 'Elimina los metadatos EXIF de las fotos antes de publicarlas.' },
+        { q: '¿Dónde guardas PINs y claves?', o: ['En notas sin cifrar o en papel visible', 'En el móvil con bloqueo', 'En un gestor o en texto cifrado'], tip: 'Guarda PINs y claves en una caja fuerte cifrada, no en notas sin proteger.' },
+        { q: '¿Qué haces en una red Wi-Fi pública?', o: ['Entro a la banca sin pensarlo', 'Uso datos móviles a veces', 'Uso VPN o evito la banca'], tip: 'En Wi-Fi público, evita la banca o usa una VPN.' },
+        { q: '¿Revisas los permisos de tus apps?', o: ['Nunca', 'A veces', 'Sí, periódicamente'], tip: 'Revisa los permisos de cámara, ubicación y micrófono cada cierto tiempo.' }
+      ]
     },
 
     ur: {
       appName: 'Escudo Privado',
       appSub: 'مقامی طور پر 100% محفوظ ٹول کٹ',
       privacyTitle: 'آپ کے آلے پر مکمل رازداری',
-      privacyText: 'کوئی فائل اور کوئی لنک آپ کے فون سے باہر نہیں جاتا۔ سب کچھ آپ کے براؤزر کے اندر ہوتا ہے۔ ہم کچھ اپلوڈ، محفوظ یا ٹریک نہیں کرتے۔',
-      tabDni: 'شناختی کارڈ واٹر مارک',
-      tabLink: 'مشکوک لنک چیکر',
+      privacyText: 'کوئی فائل اور کوئی لنک آپ کے فون سے باہر نہیں جاتا۔ سب کچھ آپ کے براؤزر میں ہوتا ہے۔ ہم کچھ اپلوڈ، محفوظ یا ٹریک نہیں کرتے۔',
       langLabel: 'زبان',
       themeToggle: 'روشن/تاریک موڈ تبدیل کریں',
       footer: 'کوئی سرور نہیں · کوئی ٹریکر نہیں · کوئی اکاؤنٹ نہیں',
       updateText: 'نئی نسخہ دستیاب ہے۔',
       updateBtn: 'اپ ڈیٹ کریں',
-
-      dniTitle: 'اپنے دستاویز کی حفاظت کریں',
-      dniHelp: 'اپنے شناختی کارڈ یا پاسپورٹ کی تصویر منتخب کریں۔ شیئر کرنے سے پہلے اس پر دھوکہ دہی سے بچاؤ کا واٹر مارک لگ جائے گا۔',
       pickGallery: 'گیلری سے منتخب کریں',
       pickCamera: 'کیمرہ استعمال کریں',
+      pickPhoto: 'تصویر منتخب کریں',
+      download: 'ڈاؤن لوڈ کریں',
+      errorImage: 'یہ تصویر پڑھی نہیں جا سکی۔ کوئی اور تصویر آزمائیں۔',
+      downloadError: 'فائل تیار نہیں ہو سکی۔',
+      share: 'شیئر کریں',
+      copy: 'کاپی کریں',
+      copied: 'کاپی ہو گیا!',
+
+      tabDni: 'شناختی کارڈ',
+      tabLink: 'لنکس',
+      tabMeta: 'میٹاڈیٹا',
+      tabStash: 'راز',
+      tabCrack: 'پاس ورڈ',
+      tabRedact: 'دھندلا کریں',
+      tabScore: 'میرا اسکور',
+
+      dniTitle: 'اپنے دستاویز کی حفاظت کریں',
+      dniHelp: 'شناختی کارڈ یا پاسپورٹ کی تصویر منتخب کریں۔ شیئر کرنے سے پہلے اس پر دھوکہ دہی سے بچاؤ کا واٹر مارک اور رہنمائی کا ٹیگ لگ جائے گا۔',
       noImage: 'ابھی تک کوئی تصویر منتخب نہیں کی گئی۔',
       wmText: 'واٹر مارک کا متن',
       wmDefault: 'غیر مجاز کاپی - صرف تصدیق کے لیے',
@@ -108,33 +258,48 @@
       colorWhite: 'سفید',
       colorBlack: 'سیاہ',
       grayscale: 'سیاہ و سفید کریں (تجویز کردہ)',
-      download: 'محفوظ تصویر ڈاؤن لوڈ کریں',
       metaNote: 'تصویر دوبارہ کینوس پر بنائی جاتی ہے، اس لیے مقام (GPS)، وقت اور کیمرے کی معلومات حذف ہو جاتی ہیں۔',
-      errorImage: 'یہ تصویر پڑھی نہیں جا سکی۔ کوئی اور تصویر آزمائیں۔',
-      downloadError: 'محفوظ تصویر تیار نہیں ہو سکی۔',
+      canaryLabel: 'ٹریکنگ ٹیگ (وصول کنندہ یا مقصد)',
+      canaryPlaceholder: 'مثلاً: بینک، کرایہ کا فلیٹ',
+      canaryHelp: 'ایک منفرد کوڈ، وصول کنندہ اور تاریخ شامل کی جاتی ہے۔ دستاویز لیک ہو تو معلوم ہو جائے گا کہ کہاں سے آئی۔',
+      canaryId: 'ID',
+      chipBank: 'بینک',
+      chipRent: 'کرایہ',
+      chipJob: 'ملازمت',
+      chipProcedure: 'کارروائی',
 
-      linkTitle: 'مشکوک لنک کی جانچ کریں',
-      linkHelp: 'SMS یا WhatsApp پر ملا ہوا لنک یا پورا پیغام یہاں چسپاں کریں۔ جانچ آپ کے آلے پر ہی ہوتی ہے۔',
-      linkLabel: 'لنک یا پیغام',
-      linkPlaceholder: 'یہاں لنک چسپاں کریں...',
+      linkTitle: 'مشکوک پیغام یا لنک کی جانچ کریں',
+      linkHelp: 'SMS یا WhatsApp پر ملا ہوا پورا پیغام یا لنک یہاں چسپاں کریں۔ جانچ آپ کے آلے پر ہی ہوتی ہے۔',
+      linkLabel: 'پیغام یا لنک',
+      linkPlaceholder: 'یہاں پیغام یا لنک چسپاں کریں...',
       paste: 'چسپاں کریں',
       analyze: 'جانچیں',
       clear: 'صاف کریں',
-      pasteUnsupported: 'آپ کا براؤزر کلپ بورڈ پڑھنے کی اجازت نہیں دیتا۔ لنک دستی طور پر چسپاں کریں۔',
+      pasteUnsupported: 'آپ کا براؤزر کلپ بورڈ پڑھنے کی اجازت نہیں دیتا۔ متن دستی طور پر چسپاں کریں۔',
       pasteEmpty: 'کلپ بورڈ خالی ہے۔',
-      pasteDone: 'لنک چسپاں ہوا اور جانچ لیا گیا۔',
-      noUrl: 'متن میں کوئی لنک نہیں ملا۔',
+      pasteDone: 'متن چسپاں ہوا اور جانچ لیا گیا۔',
+      noUrl: 'جانچنے کے لیے کچھ نہیں: کوئی پیغام یا لنک چسپاں کریں۔',
+      sampleLabel: 'مثال آزمائیں:',
+      sampleBank: 'بینک',
+      sampleDelivery: 'پارسل',
+      sampleIp: 'انعام',
+      sampleSafe: 'بل',
+      sampleBankText: 'BBVA: آپ کا اکاؤنٹ آج بلاک ہو جائے گا۔ فوری طور پر تصدیق کریں: http://bbva-seguridad.xyz/login',
+      sampleDeliveryText: 'Correos: آپ کا پارسل روکا گیا ہے۔ اسے چھڑانے کے لیے 1.99 یورو ادا کریں: https://correos-envio.top/pago',
+      sampleIpText: 'مبارک ہو! آپ نے مفت انعام جیتا ہے۔ ابھی حاصل کریں: http://185.23.11.9/gana',
+      sampleSafeText: 'Iberdrola: آپ کا بجلی کا بل دستیاب ہے: https://www.iberdrola.es/facturas',
       riskTitle: 'خطرے کی سطح',
       riskLow: 'کم خطرہ',
       riskMedium: 'درمیانہ خطرہ',
       riskHigh: 'زیادہ خطرہ',
-      flagsTitle: 'ملی ہوئی علامات',
       noFlags: 'خطرے کی کوئی واضح علامت نہیں ملی۔ پھر بھی ذاتی معلومات ڈالنے سے پہلے تصدیق کریں۔',
+      flagsTitle: 'ملی ہوئی علامات',
+      highlightTitle: 'تجزیہ کردہ متن',
+      highlightLegend: 'لنک · دباؤ ڈالنے والے الفاظ',
       host: 'ڈومین',
       protocol: 'پروٹوکول',
       normalizedUrl: 'مکمل URL',
       advice: 'مشورہ: کوئی بینک، Correos، DGT یا سوشل سیکیورٹی لنک کے ذریعے پاس ورڈ، OTP یا کارڈ کی تفصیلات نہیں مانگتا۔ شک ہو تو سرکاری پتہ خود براؤزر میں لکھ کر کھولیں۔',
-
       flagNoProtocol: 'لنک میں پروٹوکول (https) نہیں لکھا گیا۔ کنکشن کے محفوظ ہونے کی تصدیق ممکن نہیں۔',
       flagHttp: 'کنکشن غیر محفوظ ہے (HTTP)۔ ڈیٹا دیکھا یا بدلا جا سکتا ہے۔',
       flagUserinfo: 'لنک میں "@" کی علامت ہے، جو اصل ڈومین چھپانے کی ترکیب ہے۔',
@@ -146,26 +311,147 @@
       flagHyphens: 'ڈومین میں بہت سے ہائفن ({count}) ہیں، جو جعلی ویب سائٹس کی علامت ہو سکتی ہے۔',
       flagBrand: 'یہ {brand} کا لنک لگتا ہے، مگر ڈومین سرکاری نہیں ہے۔',
       flagTypo: 'ڈومین {brand} سے ملتا جلتا ہے (حروف بدلے یا بڑھائے گئے)، ممکنہ نقل۔',
-      flagKeywords: 'لنک میں دباؤ ڈالنے والے الفاظ ہیں: {words}۔'
+      flagKeywords: 'لنک میں دباؤ ڈالنے والے الفاظ ہیں: {words}۔',
+      flagTrigger: 'عام فراڈ والا جملہ ({cat}): «{word}»۔',
+      trigUrgency: 'جلدی',
+      trigThreat: 'دھمکی',
+      trigMoney: 'رقم',
+      trigData: 'حساس معلومات',
+      cardBtn: 'انتباہی کارڈ بنائیں',
+      cardTitle: 'فراڈ کی انتباہ',
+      cardRiskLabel: 'خطرے کی سطح',
+      cardReasons: 'وجوہات',
+      cardNoReasons: 'کوئی واضح علامت نہیں، پھر بھی تصدیق کریں۔',
+      cardFooter: 'Escudo Privado کے ذریعے آلے پر جانچا گیا',
+
+      metaTitle: 'آپ کی تصویر کیا ظاہر کرتی ہے',
+      metaHelp: 'JPEG تصویر کا پوشیدہ (EXIF) ڈیٹا بغیر اپلوڈ کیے پڑھیں، اور شیئر کرنے سے پہلے اسے حذف کریں۔',
+      metaNoExif: 'اس تصویر میں EXIF ڈیٹا نہیں ہے۔',
+      metaNotJpeg: 'یہ فائل JPEG نہیں ہے، اس لیے اس میں معیاری EXIF نہیں ہوتا۔',
+      metaReadError: 'میٹاڈیٹا پڑھا نہیں جا سکا۔',
+      metaMake: 'ساز',
+      metaModel: 'ماڈل',
+      metaDate: 'تصویر کھینچنے کی تاریخ',
+      metaGps: 'GPS مقام',
+      metaNoGps: 'GPS مقام موجود نہیں۔ ✔',
+      metaMap: 'نقشے پر دیکھیں',
+      metaWarnGps: 'یہ تصویر بتاتی ہے کہ آپ کہاں تھے۔ شیئر کرنے سے پہلے اسے حذف کریں۔',
+      metaStrip: 'میٹاڈیٹا حذف کریں اور نقل بنائیں',
+      metaSizeBefore: 'پہلے',
+      metaSizeAfter: 'بعد میں',
+      metaStripDownload: 'صاف نقل ڈاؤن لوڈ کریں',
+
+      stashTitle: 'ٹیکسٹ کی محفوظ تجوری',
+      stashHelp: 'ایک نوٹ (PIN، وائی فائی کی) اپنے پاس فریز سے خفیہ کریں۔ AES-GCM اور PBKDF2 استعمال ہوتے ہیں۔ پاس فریز کے بغیر اسے پڑھا نہیں جا سکتا۔',
+      modeEncrypt: 'خفیہ کریں',
+      modeDecrypt: 'کھولیں',
+      formatText: 'متن',
+      formatEmoji: 'ایموجی 😀',
+      passLabel: 'پاس فریز',
+      passPlaceholder: 'کم از کم 6 حروف',
+      inputLabelEnc: 'خفیہ کرنے والا متن',
+      inputLabelDec: 'خفیہ متن یا ایموجی',
+      inputPlaceholderEnc: 'مثلاً: کارڈ PIN 4821',
+      inputPlaceholderDec: 'خفیہ متن یہاں چسپاں کریں',
+      outputLabel: 'نتیجہ',
+      runEnc: 'خفیہ کریں',
+      runDec: 'کھولیں',
+      stashNeedPass: 'پاس فریز کم از کم 6 حروف کا ہونا چاہیے۔',
+      stashNoInput: 'پہلے متن لکھیں۔',
+      stashDecryptFail: 'کھولا نہیں جا سکا: پاس فریز غلط ہے یا متن خراب ہے۔',
+      stashBadEmoji: 'یہ ایموجی متن درست نہیں۔',
+
+      crackTitle: 'پاس ورڈ کی مضبوطی کا میٹر',
+      crackWarn: 'اپنا اصلی پاس ورڈ نہ لکھیں۔ نمونے آزمائیں یا نیا بنائیں۔ کچھ محفوظ یا ارسال نہیں ہوتا۔',
+      crackLabel: 'آزمائشی پاس ورڈ',
+      crackPlaceholder: 'مثلاً: Tr3s-Gatos!',
+      crackGen: 'مضبوط پاس ورڈ بنائیں',
+      crackClear: 'صاف کریں',
+      crackTimeLabel: 'اندازاً کریک ہونے کا وقت',
+      crackEntropyLabel: 'ممکنہ امتزاج',
+      crackRateNote: 'فرض کیا گیا: ایک سیکنڈ میں 100 ارب کوششیں (GPU)۔ اعداد اندازاً ہیں۔',
+      crackInstant: 'فوری',
+      crackCommon: 'یہ سب سے عام پاس ورڈز میں شامل ہے: فوراً کریک ہو جائے گا۔',
+      unitSec: 'سیکنڈ',
+      unitMin: 'منٹ',
+      unitHour: 'گھنٹے',
+      unitDay: 'دن',
+      unitYear: 'سال',
+      unitCentury: 'صدیاں',
+      crackTipsTitle: 'مشورے',
+      tipLength: 'کم از کم 14 حروف رکھیں؛ لمبائی علامات سے زیادہ اہم ہے۔',
+      tipMix: 'بڑے، چھوٹے حروف، اعداد اور علامات ملائیں۔',
+      tipCommon: 'مشہور الفاظ اور نمونوں سے بچیں (123456، password، نام)۔',
+      tipPhrase: 'چار پانچ بے ترتیب الفاظ کا جملہ یاد رکھنا آسان اور بہت مضبوط ہوتا ہے۔',
+      tipManager: 'پاس ورڈ مینیجر استعمال کریں اور ہر اکاؤنٹ کا الگ پاس ورڈ رکھیں۔',
+      tipTwoFactor: 'اہم اکاؤنٹس پر دو مرحلہ تصدیق فعال کریں۔',
+
+      redactTitle: 'حساس معلومات چھپائیں',
+      redactHelp: 'چہرہ، فون نمبر، IBAN یا شناختی نمبر پر گھسیٹیں تاکہ وہ دھندلا یا ڈھک جائے۔ سب کچھ آپ کے آلے پر ہوتا ہے۔',
+      redactNeedImage: 'پہلے تصویر منتخب کریں۔',
+      redactModePixel: 'پکسلیٹ',
+      redactModeBar: 'سیاہ پٹی',
+      redactCompare: 'اصل دیکھیں',
+      redactCompareBack: 'حذف شدہ دیکھیں',
+      redactUndo: 'واپس',
+      redactClear: 'سب ہٹائیں',
+      redactHint: 'مشورہ: کافی بڑا حصہ ڈھانپیں؛ چھوٹا پکسلیٹ کیا ہوا حصہ کبھی پڑھا جا سکتا ہے۔',
+      redactDownload: 'حذف شدہ تصویر ڈاؤن لوڈ کریں',
+
+      scoreTitle: 'آپ کا پرائیویسی اسکور',
+      scoreHelp: '8 سوالات آپ کی عادات کے بارے میں۔ نتیجہ صرف آپ دیکھتے ہیں۔',
+      scoreQuestion: 'سوال {n} از {total}',
+      scoreOf: '100 میں سے',
+      scoreRestart: 'دوبارہ کریں',
+      scoreTipsTitle: 'آپ کے لیے بہتری',
+      scoreTipsNone: 'شاباش! یہ عادات جاری رکھیں۔',
+      rankNovice: 'نوآموز',
+      rankApprentice: 'زیرِ تربیت',
+      rankGuardian: 'محافظ',
+      rankMaster: 'ماسٹر ڈھال',
+      scoreCardCaption: 'میرا پرائیویسی اسکور',
+      quiz: [
+        { q: 'اپنے شناختی کارڈ کی تصویر آپ کیسے شیئر کرتے ہیں؟', o: ['واٹس ایپ پر، بغیر کسی نشان کے', 'صرف کسی مخصوص کارروائی کے لیے، بغیر نشان کے', 'واٹر مارک اور ٹریکنگ ٹیگ کے ساتھ'], tip: 'شناختی کارڈ بھیجنے سے پہلے واٹر مارک اور وصول کنندہ کا ٹیگ لگائیں۔' },
+        { q: 'کیا آپ مختلف اکاؤنٹس پر ایک ہی پاس ورڈ استعمال کرتے ہیں؟', o: ['ہاں، تقریباً ہمیشہ', 'کبھی کبھی', 'نہیں، ہر اکاؤنٹ کا اپنا پاس ورڈ ہے'], tip: 'پاس ورڈ مینیجر سے ہر اکاؤنٹ کا الگ پاس ورڈ رکھا جا سکتا ہے۔' },
+        { q: 'آپ کو فوری لنک والا SMS ملتا ہے۔ آپ کیا کرتے ہیں؟', o: ['فوراً کلک کرتا ہوں', 'کسی سے پوچھتا ہوں', 'ڈومین چیک کرتا ہوں اور سرکاری نمبر پر کال کرتا ہوں'], tip: 'فوری لنک پر کلک نہ کریں؛ سرکاری ویب سائٹ خود لکھ کر کھولیں۔' },
+        { q: 'کیا آپ دو مرحلہ تصدیق استعمال کرتے ہیں؟', o: ['نہیں', 'کچھ اکاؤنٹس پر', 'ہاں، اہم اکاؤنٹس پر'], tip: 'ای میل، بینک اور سوشل اکاؤنٹس پر دو مرحلہ تصدیق فعال کریں۔' },
+        { q: 'کیا آپ جانتے ہیں کہ تصاویر میں آپ کا مقام محفوظ ہو سکتا ہے؟', o: ['مجھے معلوم نہیں تھا', 'معلوم ہے، مگر چیک نہیں کرتا', 'شیئر کرنے سے پہلے میٹاڈیٹا ہٹا دیتا ہوں'], tip: 'تصاویر شائع کرنے سے پہلے EXIF میٹاڈیٹا حذف کریں۔' },
+        { q: 'PIN اور کلیدیں آپ کہاں محفوظ کرتے ہیں؟', o: ['غیر خفیہ نوٹس یا نظر آنے والے کاغذ پر', 'لاک والے فون میں', 'پاس ورڈ مینیجر یا خفیہ متن میں'], tip: 'PIN اور کلیدیں خفیہ تجوری میں رکھیں، غیر محفوظ نوٹس میں نہیں۔' },
+        { q: 'عوامی وائی فائی پر آپ کیا کرتے ہیں؟', o: ['بغیر سوچے بینکنگ کھولتا ہوں', 'کبھی کبھی موبائل ڈیٹا استعمال کرتا ہوں', 'VPN استعمال کرتا ہوں یا بینکنگ سے گریز کرتا ہوں'], tip: 'عوامی وائی فائی پر بینکنگ سے گریز کریں یا VPN استعمال کریں۔' },
+        { q: 'کیا آپ ایپس کی اجازتیں (permissions) چیک کرتے ہیں؟', o: ['کبھی نہیں', 'کبھی کبھی', 'ہاں، باقاعدگی سے'], tip: 'کیمرہ، مقام اور مائیک کی اجازتیں وقتاً فوقتاً چیک کریں۔' }
+      ]
     },
 
     en: {
       appName: 'Escudo Privado',
       appSub: 'Privacy toolkit · 100% local',
       privacyTitle: 'Total privacy on your device',
-      privacyText: 'Zero files and zero links ever leave your phone. Everything runs inside your browser. We do not upload, store or track anything.',
-      tabDni: 'ID Watermark',
-      tabLink: 'Link Inspector',
+      privacyText: 'Zero files and zero links ever leave your phone. Everything runs in your browser. We do not upload, store or track anything.',
       langLabel: 'Language',
       themeToggle: 'Toggle light/dark theme',
       footer: 'No servers · No trackers · No accounts',
       updateText: 'A new version is available.',
       updateBtn: 'Update',
-
-      dniTitle: 'Protect your document',
-      dniHelp: 'Upload a photo of your ID card or passport. An anti-fraud watermark is added before you share it.',
       pickGallery: 'Choose from gallery',
       pickCamera: 'Use camera',
+      pickPhoto: 'Choose photo',
+      download: 'Download',
+      errorImage: 'That image could not be read. Try another one.',
+      downloadError: 'The file could not be generated.',
+      share: 'Share',
+      copy: 'Copy',
+      copied: 'Copied!',
+
+      tabDni: 'ID Mark',
+      tabLink: 'Links',
+      tabMeta: 'Metadata',
+      tabStash: 'Secrets',
+      tabCrack: 'Password',
+      tabRedact: 'Redact',
+      tabScore: 'My score',
+
+      dniTitle: 'Protect your document',
+      dniHelp: 'Upload a photo of your ID card or passport. An anti-fraud watermark and a tracking tag are stamped on it before you share.',
       noImage: 'No image selected yet.',
       wmText: 'Watermark text',
       wmDefault: 'INVALID COPY - VERIFICATION ONLY',
@@ -177,33 +463,48 @@
       colorWhite: 'White',
       colorBlack: 'Black',
       grayscale: 'Convert to grayscale (recommended)',
-      download: 'Download protected image',
-      metaNote: 'The image is redrawn on a canvas, which strips metadata (GPS, date, camera model).',
-      errorImage: 'That image could not be read. Try another one.',
-      downloadError: 'The protected image could not be generated.',
+      metaNote: 'The image is redrawn on a canvas, which removes metadata (GPS, date, camera model).',
+      canaryLabel: 'Tracking tag (recipient or purpose)',
+      canaryPlaceholder: 'e.g. Bank, apartment rental',
+      canaryHelp: 'A unique code, the recipient and the date are stamped on the image. If the document leaks, you can trace where it came from.',
+      canaryId: 'ID',
+      chipBank: 'Bank',
+      chipRent: 'Rental',
+      chipJob: 'Job',
+      chipProcedure: 'Procedure',
 
-      linkTitle: 'Check a suspicious link',
-      linkHelp: 'Paste the link or the full message you received by SMS or WhatsApp. The analysis happens right here.',
-      linkLabel: 'Link or message',
-      linkPlaceholder: 'Paste the link here...',
+      linkTitle: 'Check a suspicious message or link',
+      linkHelp: 'Paste the full message or the link you received by SMS or WhatsApp. The analysis happens right here.',
+      linkLabel: 'Message or link',
+      linkPlaceholder: 'Paste the message or link here...',
       paste: 'Paste',
       analyze: 'Analyze',
       clear: 'Clear',
-      pasteUnsupported: 'Your browser does not allow reading the clipboard. Paste the link manually.',
+      pasteUnsupported: 'Your browser does not allow reading the clipboard. Paste the text manually.',
       pasteEmpty: 'The clipboard is empty.',
-      pasteDone: 'Link pasted and analyzed.',
-      noUrl: 'No link was found in the text.',
+      pasteDone: 'Text pasted and analyzed.',
+      noUrl: 'Nothing to analyze: paste a message or a link.',
+      sampleLabel: 'Try an example:',
+      sampleBank: 'Bank',
+      sampleDelivery: 'Parcel',
+      sampleIp: 'Prize',
+      sampleSafe: 'Bill',
+      sampleBankText: 'BBVA: your account will be blocked today. Verify your details urgently: http://bbva-seguridad.xyz/login',
+      sampleDeliveryText: 'Correos: your parcel is held. Pay 1.99 € to release it: https://correos-envio.top/pago',
+      sampleIpText: 'Congratulations, you won a free prize. Claim it now: http://185.23.11.9/gana',
+      sampleSafeText: 'Iberdrola: your electricity bill is ready: https://www.iberdrola.es/facturas',
       riskTitle: 'Risk level',
       riskLow: 'Low risk',
       riskMedium: 'Medium risk',
       riskHigh: 'High risk',
-      flagsTitle: 'Red flags found',
       noFlags: 'No warning signs detected. Still, do not enter personal data without verifying.',
+      flagsTitle: 'Red flags found',
+      highlightTitle: 'Analyzed text',
+      highlightLegend: 'Link · Pressure words',
       host: 'Domain',
       protocol: 'Protocol',
       normalizedUrl: 'Normalized URL',
       advice: 'Tip: no bank, postal service, traffic authority or social security office asks for passwords, OTP codes or card details through a link. When in doubt, type the official address yourself.',
-
       flagNoProtocol: 'The link does not specify a protocol (https). It is not possible to confirm the connection is encrypted.',
       flagHttp: 'Unencrypted connection (HTTP): data can be read or altered.',
       flagUserinfo: 'Contains "@": a trick used to hide the real domain.',
@@ -215,17 +516,127 @@
       flagHyphens: 'Many hyphens in the domain ({count}), common in fraudulent sites.',
       flagBrand: 'Appears to belong to {brand}, but the domain is not official.',
       flagTypo: 'The domain imitates {brand} (letters changed or added).',
-      flagKeywords: 'Urgency or verification wording in the link: {words}.'
+      flagKeywords: 'Urgency or verification wording in the address: {words}.',
+      flagTrigger: 'Typical scam wording ({cat}): "{word}".',
+      trigUrgency: 'urgency',
+      trigThreat: 'threat',
+      trigMoney: 'money',
+      trigData: 'sensitive data',
+      cardBtn: 'Create warning card',
+      cardTitle: 'Scam alert',
+      cardRiskLabel: 'Risk level',
+      cardReasons: 'Reasons',
+      cardNoReasons: 'No clear signs, but always verify.',
+      cardFooter: 'Checked on-device with Escudo Privado',
+
+      metaTitle: 'What your photo reveals',
+      metaHelp: 'Read the hidden data (EXIF) in a JPEG photo without uploading it, and remove it before sharing.',
+      metaNoExif: 'This photo has no EXIF data.',
+      metaNotJpeg: 'This file is not a JPEG, so it has no standard EXIF.',
+      metaReadError: 'The metadata could not be read.',
+      metaMake: 'Maker',
+      metaModel: 'Model',
+      metaDate: 'Capture date',
+      metaGps: 'GPS location',
+      metaNoGps: 'No GPS location. ✔',
+      metaMap: 'View on map',
+      metaWarnGps: 'This photo reveals where you were. Remove it before sharing.',
+      metaStrip: 'Remove metadata and create copy',
+      metaSizeBefore: 'Before',
+      metaSizeAfter: 'After',
+      metaStripDownload: 'Download clean copy',
+
+      stashTitle: 'Text vault',
+      stashHelp: 'Encrypt a note (PIN, Wi-Fi key) with your own passphrase, using AES-GCM with PBKDF2. Without the passphrase it cannot be read.',
+      modeEncrypt: 'Encrypt',
+      modeDecrypt: 'Decrypt',
+      formatText: 'Text',
+      formatEmoji: 'Emoji 😀',
+      passLabel: 'Passphrase',
+      passPlaceholder: 'At least 6 characters',
+      inputLabelEnc: 'Text to encrypt',
+      inputLabelDec: 'Encrypted text or emojis',
+      inputPlaceholderEnc: 'e.g. Card PIN 4821',
+      inputPlaceholderDec: 'Paste the encrypted text here',
+      outputLabel: 'Result',
+      runEnc: 'Encrypt',
+      runDec: 'Decrypt',
+      stashNeedPass: 'The passphrase must be at least 6 characters.',
+      stashNoInput: 'Type some text first.',
+      stashDecryptFail: 'Could not decrypt: wrong passphrase or damaged text.',
+      stashBadEmoji: 'This emoji text is not valid.',
+
+      crackTitle: 'Password strength meter',
+      crackWarn: 'Do not type real passwords you use. Try samples or generate a new one. Nothing is stored or sent.',
+      crackLabel: 'Test password',
+      crackPlaceholder: 'e.g. Tr3s-Gatos!',
+      crackGen: 'Generate strong',
+      crackClear: 'Clear',
+      crackTimeLabel: 'Estimated time to crack',
+      crackEntropyLabel: 'Possible combinations',
+      crackRateNote: 'Assumes 100 billion guesses per second (GPU with a fast hash). Figures are approximate.',
+      crackInstant: 'Instant',
+      crackCommon: 'It is on the list of most common passwords: it would be cracked instantly.',
+      unitSec: 'seconds',
+      unitMin: 'minutes',
+      unitHour: 'hours',
+      unitDay: 'days',
+      unitYear: 'years',
+      unitCentury: 'centuries',
+      crackTipsTitle: 'Tips',
+      tipLength: 'Use at least 14 characters; length matters more than symbols.',
+      tipMix: 'Mix upper and lower case, numbers and symbols.',
+      tipCommon: 'Avoid famous words and patterns (123456, password, names).',
+      tipPhrase: 'A phrase of 4-5 random words is easy to remember and very strong.',
+      tipManager: 'Use a password manager and a different password for each account.',
+      tipTwoFactor: 'Turn on two-step verification for important accounts.',
+
+      redactTitle: 'Cover sensitive data',
+      redactHelp: 'Drag over a face, phone number, IBAN or ID number to pixelate or cover it. Everything happens on your device.',
+      redactNeedImage: 'Load a photo first.',
+      redactModePixel: 'Pixelate',
+      redactModeBar: 'Black bar',
+      redactCompare: 'View original',
+      redactCompareBack: 'View redacted',
+      redactUndo: 'Undo',
+      redactClear: 'Remove all',
+      redactHint: 'Tip: cover generously; a small pixelated area can sometimes be read.',
+      redactDownload: 'Download redacted image',
+
+      scoreTitle: 'Your privacy score',
+      scoreHelp: '8 questions about your habits. Only you see the result.',
+      scoreQuestion: 'Question {n} of {total}',
+      scoreOf: 'out of 100',
+      scoreRestart: 'Retake the quiz',
+      scoreTipsTitle: 'Ways to improve',
+      scoreTipsNone: 'Excellent! Keep these habits.',
+      rankNovice: 'Novice',
+      rankApprentice: 'Apprentice',
+      rankGuardian: 'Guardian',
+      rankMaster: 'Master Shield',
+      scoreCardCaption: 'My privacy score',
+      quiz: [
+        { q: 'How do you share a photo of your ID card?', o: ['Over WhatsApp, with no mark or tag', 'Only for one specific procedure, no mark', 'With a watermark and a tracking tag'], tip: 'Add a watermark and a recipient tag before sending your ID.' },
+        { q: 'Do you reuse passwords across accounts?', o: ['Yes, almost always', 'Sometimes', 'No, every account has its own'], tip: 'A password manager lets you use a different password for every account.' },
+        { q: 'You get an urgent SMS with a link. What do you do?', o: ['I click straight away', 'I ask someone', 'I check the domain and call the official number'], tip: 'For urgent links, type the official website yourself and do not click.' },
+        { q: 'Do you use two-step verification?', o: ['No', 'On some accounts', 'Yes, on the important ones'], tip: 'Turn on two-step verification for email, banking and social media.' },
+        { q: 'Did you know photos can store your location?', o: ['I did not know', 'I know, but I do not check', 'I remove metadata before sharing'], tip: 'Strip EXIF metadata from photos before posting them.' },
+        { q: 'Where do you keep PINs and keys?', o: ['In plain notes or on visible paper', 'On a locked phone', 'In a password manager or encrypted text'], tip: 'Keep PINs and keys in an encrypted vault, not in unprotected notes.' },
+        { q: 'What do you do on public Wi-Fi?', o: ['I open banking without thinking', 'I use mobile data sometimes', 'I use a VPN or avoid banking'], tip: 'On public Wi-Fi, avoid banking or use a VPN.' },
+        { q: 'Do you review your apps\' permissions?', o: ['Never', 'Sometimes', 'Yes, regularly'], tip: 'Review camera, location and microphone permissions from time to time.' }
+      ]
     }
   };
 
   const LANGS = ['es', 'ur', 'en'];
   const DEFAULT_LANG = 'es';
-  const MAX_SIDE = 4096; // longest exported side in px: keeps mobile memory safe
+  const LOCALE = { es: 'es-ES', ur: 'ur-PK', en: 'en-US' };
+  const MAX_SIDE = 4096; // longest working side in px: keeps mobile memory safe
   const FONT_STACK = "'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Tahoma, sans-serif";
+  const URDU_FONT = "'Noto Nastaliq Urdu', 'Segoe UI', Tahoma, sans-serif";
 
   /* =======================================================================
-   * 2. THREAT DATA FOR LINK INSPECTOR
+   * 2. DATA: LINK RULES, SCAM TRIGGERS, EMOJI TABLE, COMMON PASSWORDS
    * ======================================================================= */
   const SHORTENERS = [
     'bit.ly', 'tinyurl.com', 'cutt.ly', 't.co', 'goo.gl', 'ow.ly', 'is.gd',
@@ -259,24 +670,42 @@
     'pago', 'factura', 'cuenta', 'otp', 'valida'
   ];
 
+  // Scam-message phrases, grouped by category. Matched in the whole pasted text.
+  const TRIGGERS = {
+    trigUrgency: { level: 'low', words: ['urgente', 'hoy', 'inmediat', 'caduca', 'últimas horas', 'bloquead', 'suspendid', 'urgent', 'immediately', 'expires', 'today', 'blocked', 'suspended', 'فوری', 'آج', 'ابھی', 'معطل', 'بلاک'] },
+    trigThreat: { level: 'medium', words: ['multa', 'arresto', 'denuncia', 'demanda', 'policía', 'fine', 'arrest', 'legal action', 'police', 'جرمانہ', 'گرفتار', 'قانونی'] },
+    trigMoney: { level: 'low', words: ['premio', 'gratis', 'ganado', 'reembolso', 'cashback', 'prize', 'free', 'refund', 'انعام', 'مفت', 'واپسی'] },
+    trigData: { level: 'medium', words: ['contraseña', 'clave', 'otp', 'tarjeta', 'iban', 'password', 'card number', 'verify your', 'پاس ورڈ', 'کارڈ', 'کوڈ'] }
+  };
+
+  const EMOJI = ['😀', '😎', '🔥', '🌵', '🍕', '🚀', '🐱', '🌙', '⭐', '🎈', '🍀', '🐢', '🧊', '🎧', '🔑', '🍉'];
+
+  const COMMON_PASSWORDS = [
+    '123456', 'password', '123456789', 'qwerty', '111111', '12345678', 'abc123',
+    'iloveyou', 'admin', 'letmein', 'contraseña', '1234', '12345', 'dragon', 'welcome',
+    'monkey', 'sunshine', 'password1', 'qwerty123', 'princesa'
+  ];
+
   const RISK_KEY = { low: 'riskLow', medium: 'riskMedium', high: 'riskHigh' };
+  const GEN_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%&*-_+=?';
+  const RATE = 1e11; // guesses per second assumed for an offline GPU attack
+  const YEAR = 31557600;
 
   /* =======================================================================
-   * 3. STATE & HELPERS
+   * 3. STATE & SMALL HELPERS
    * ======================================================================= */
   const state = {
     lang: DEFAULT_LANG,
     theme: 'light',
     tab: 'dni',
-    lastRaw: '',
-    dni: {
-      original: null,   // full-res (capped) source canvas, never modified
-      base: null,       // original or grayscale copy used for drawing
-      w: 0,
-      h: 0,
-      grayscale: false,
-      color: '#e11d48'
-    }
+    dni: { original: null, base: null, w: 0, h: 0, grayscale: false, color: '#e11d48', canaryId: '' },
+    link: { raw: '', res: null },
+    card: null,
+    meta: { file: null, exif: null, clean: null },
+    stash: { mode: 'encrypt', format: 'text' },
+    redact: { original: null, w: 0, h: 0, rects: [], showOriginal: false, mode: 'pixel' },
+    score: { index: 0, answers: [], done: false },
+    scoreCard: null
   };
 
   const $ = (sel, root = document) => root.querySelector(sel);
@@ -285,7 +714,11 @@
   function t(key, vars = {}) {
     const dict = DICT[state.lang] || DICT[DEFAULT_LANG];
     const str = dict[key] ?? DICT[DEFAULT_LANG][key] ?? key;
-    return str.replace(/\{(\w+)\}/g, (_, k) => (vars[k] ?? ''));
+    return String(str).replace(/\{(\w+)\}/g, (_, k) => (vars[k] ?? ''));
+  }
+
+  function fontFor(weight, size) {
+    return `${weight} ${size}px ${state.lang === 'ur' ? URDU_FONT : FONT_STACK}`;
   }
 
   function el(tag, attrs = {}, children = []) {
@@ -302,6 +735,118 @@
   function setMsg(id, text) {
     const node = $(id);
     if (node) node.textContent = text || '';
+  }
+
+  function escapeRe(s) {
+    return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+
+  function fail(key) {
+    const err = new Error(key);
+    err.key = key;
+    throw err;
+  }
+
+  function fmtKB(bytes) {
+    return bytes >= 1048576 ? `${(bytes / 1048576).toFixed(2)} MB` : `${(bytes / 1024).toFixed(1)} KB`;
+  }
+
+  function readBytes(file) {
+    return new Promise((resolve, reject) => {
+      const fr = new FileReader();
+      fr.onload = () => resolve(fr.result);
+      fr.onerror = () => reject(fr.error);
+      fr.readAsArrayBuffer(file);
+    });
+  }
+
+  function readFileAsImage(file) {
+    return new Promise((resolve, reject) => {
+      if (!file || !file.type || !file.type.startsWith('image/')) {
+        reject(new Error('type'));
+        return;
+      }
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('decode')); };
+      img.src = url;
+    });
+  }
+
+  function makeWorkingCanvas(img) {
+    const scale = Math.min(1, MAX_SIDE / Math.max(img.naturalWidth, img.naturalHeight));
+    const w = Math.max(1, Math.round(img.naturalWidth * scale));
+    const h = Math.max(1, Math.round(img.naturalHeight * scale));
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    c.getContext('2d').drawImage(img, 0, 0, w, h);
+    return c;
+  }
+
+  function canvasToBlob(canvas, type, quality) {
+    return new Promise((resolve, reject) => {
+      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('blob'))), type, quality);
+    });
+  }
+
+  function downloadBlob(blob, name) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  }
+
+  // Native share sheet when files can be shared; otherwise a download.
+  async function shareOrDownload(blob, name, title) {
+    const file = new File([blob], name, { type: blob.type });
+    try {
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title });
+        return;
+      }
+    } catch (e) {
+      if (e && e.name === 'AbortError') return; // user closed the share sheet
+    }
+    downloadBlob(blob, name);
+  }
+
+  function roundRectPath(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function wrapText(ctx, text, maxWidth) {
+    const words = String(text).split(/\s+/);
+    const lines = [];
+    let line = '';
+    for (const word of words) {
+      const test = line ? `${line} ${word}` : word;
+      if (ctx.measureText(test).width > maxWidth && line) {
+        lines.push(line);
+        line = word;
+      } else {
+        line = test;
+      }
+    }
+    if (line) lines.push(line);
+    return lines;
+  }
+
+  function contrastStroke(hex) {
+    const n = parseInt(hex.slice(1), 16);
+    const luma = 0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255);
+    return luma > 140 ? '#000000' : '#ffffff';
   }
 
   /* =======================================================================
@@ -326,10 +871,16 @@
     document.title = t('appName');
     try { localStorage.setItem('ep-lang', state.lang); } catch (_) { /* storage may be blocked */ }
 
-    // Re-render dynamic content in the new language.
-    if (state.lastRaw.trim()) renderLinkFromState();
-    if (state.dni.base) scheduleRedraw();
+    // Re-render everything that holds translated output.
+    if (state.dni.base) scheduleDniRedraw();
     updateOutputs();
+    renderLink();
+    renderMeta();
+    renderCrack();
+    updateStashLabels();
+    updateRedactLabels();
+    if (state.redact.original) drawRedact();
+    renderQuiz();
   }
 
   function applyTheme(theme) {
@@ -347,105 +898,137 @@
       b.setAttribute('aria-selected', String(on));
       b.tabIndex = on ? 0 : -1;
     });
-    $('#panel-dni').hidden = name !== 'dni';
-    $('#panel-link').hidden = name !== 'link';
+    $$('.panel').forEach((p) => { p.hidden = p.id !== `panel-${name}`; });
   }
 
   /* =======================================================================
-   * 5. MODULE 1 — DNI / DOCUMENT WATERMARKER (Canvas API)
+   * 5. TOOL 1 — DNI WATERMARK + CANARY TRAP TAG (Canvas API)
    * ======================================================================= */
-  let rafId = 0;
+  let dniRaf = 0;
 
-  function scheduleRedraw() {
-    if (rafId) return;
-    rafId = requestAnimationFrame(() => {
-      rafId = 0;
-      drawPreview();
+  function scheduleDniRedraw() {
+    if (dniRaf) return;
+    dniRaf = requestAnimationFrame(() => {
+      dniRaf = 0;
+      drawDni();
     });
   }
 
-  function loadImageFile(file) {
-    if (!file) return;
-    if (!file.type || !file.type.startsWith('image/')) {
-      setMsg('#dniMsg', t('errorImage'));
-      return;
-    }
-    const objectUrl = URL.createObjectURL(file);
-    const img = new Image();
-    img.onload = () => {
-      URL.revokeObjectURL(objectUrl);
-      setImage(img);
-    };
-    img.onerror = () => {
-      URL.revokeObjectURL(objectUrl);
-      setMsg('#dniMsg', t('errorImage'));
-    };
-    img.src = objectUrl;
+  function randomCode(len) {
+    const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const bytes = crypto.getRandomValues(new Uint8Array(len));
+    let out = '';
+    for (const b of bytes) out += alphabet[b % alphabet.length];
+    return out;
   }
 
-  function setImage(img) {
-    const nw = img.naturalWidth;
-    const nh = img.naturalHeight;
-    if (!nw || !nh) {
+  async function loadDniFile(file) {
+    try {
+      const img = await readFileAsImage(file);
+      const original = makeWorkingCanvas(img);
+      Object.assign(state.dni, { original, w: original.width, h: original.height, canaryId: randomCode(6) });
+      setMsg('#dniMsg', '');
+      $('#dniEmpty').hidden = true;
+      $('#previewCanvas').hidden = false;
+      $('#controls').hidden = false;
+      $('#downloadBtn').disabled = false;
+      buildDniBase();
+      drawDni();
+    } catch (_) {
       setMsg('#dniMsg', t('errorImage'));
-      return;
     }
-
-    const scale = Math.min(1, MAX_SIDE / Math.max(nw, nh));
-    const w = Math.max(1, Math.round(nw * scale));
-    const h = Math.max(1, Math.round(nh * scale));
-
-    const original = document.createElement('canvas');
-    original.width = w;
-    original.height = h;
-    original.getContext('2d').drawImage(img, 0, 0, w, h);
-
-    Object.assign(state.dni, { original, w, h });
-    setMsg('#dniMsg', '');
-    $('#dniEmpty').hidden = true;
-    $('#previewCanvas').hidden = false;
-    $('#controls').hidden = false;
-    $('#downloadBtn').disabled = false;
-
-    buildBase();
-    drawPreview();
   }
 
-  /* Grayscale via luminance (ITU-R BT.601). Done per pixel so it works
-     on every browser, including older Safari without ctx.filter. */
-  function buildBase() {
-    const { original, w, h, grayscale } = state.dni;
-    if (!original) return;
-
-    if (!grayscale) {
-      state.dni.base = original;
+  /* Grayscale per pixel (BT.601 luminance) so it works in every browser. */
+  function buildDniBase() {
+    const s = state.dni;
+    if (!s.original) return;
+    if (!s.grayscale) {
+      s.base = s.original;
       return;
     }
-
     const c = document.createElement('canvas');
-    c.width = w;
-    c.height = h;
+    c.width = s.w;
+    c.height = s.h;
     const cx = c.getContext('2d');
-    cx.drawImage(original, 0, 0);
-    const imageData = cx.getImageData(0, 0, w, h);
-    const d = imageData.data;
+    cx.drawImage(s.original, 0, 0);
+    const data = cx.getImageData(0, 0, s.w, s.h);
+    const d = data.data;
     for (let i = 0; i < d.length; i += 4) {
       const y = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-      d[i] = y;
-      d[i + 1] = y;
-      d[i + 2] = y;
+      d[i] = d[i + 1] = d[i + 2] = y;
     }
-    cx.putImageData(imageData, 0, 0);
-    state.dni.base = c;
+    cx.putImageData(data, 0, 0);
+    s.base = c;
   }
 
-  function readControls() {
-    return {
+  function canaryLine() {
+    const name = $('#canaryName').value.trim();
+    if (!name) return '';
+    const date = new Date().toISOString().slice(0, 10);
+    return `${name} · ${date} · ${t('canaryId')} ${state.dni.canaryId}`;
+  }
+
+  /* Repeated diagonal watermark; optional second line carries the canary tag. */
+  function drawWatermark(ctx, w, h, o) {
+    const size = Math.max(12, Math.round((Math.min(w, h) * o.sizePct) / 100));
+    const lines = [{ text: o.text, scale: 1 }];
+    if (o.canary) lines.push({ text: o.canary, scale: 0.55 });
+
+    ctx.save();
+    ctx.globalAlpha = o.opacity;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = o.color;
+    ctx.strokeStyle = contrastStroke(o.color);
+    ctx.lineJoin = 'round';
+
+    let tw = 0;
+    for (const l of lines) {
+      ctx.font = fontFor(700, Math.round(size * l.scale));
+      tw = Math.max(tw, ctx.measureText(l.text).width);
+    }
+    const stepX = tw + size * 1.6;
+    const stepY = size * 3.4;
+    const reach = Math.hypot(w, h);
+    const rows = Math.ceil(reach / stepY) + 1;
+    const cols = Math.ceil(reach / stepX) + 2;
+
+    ctx.translate(w / 2, h / 2);
+    ctx.rotate(-Math.PI / 6);
+    for (let r = -rows; r <= rows; r++) {
+      const y = r * stepY;
+      const offset = (Math.abs(r) % 2) * (stepX / 2); // staggered rows
+      for (let c = -cols; c <= cols; c++) {
+        const x = c * stepX + offset;
+        lines.forEach((l, i) => {
+          const fs = Math.round(size * l.scale);
+          ctx.font = fontFor(700, fs);
+          ctx.lineWidth = Math.max(1, fs / 14);
+          const ly = y + (i === 0 ? 0 : size * 0.9);
+          ctx.strokeText(l.text, x, ly);
+          ctx.fillText(l.text, x, ly);
+        });
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawDni() {
+    const s = state.dni;
+    if (!s.base) return;
+    const canvas = $('#previewCanvas');
+    canvas.width = s.w;
+    canvas.height = s.h;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(s.base, 0, 0, s.w, s.h);
+    drawWatermark(ctx, s.w, s.h, {
       text: $('#wmText').value.trim() || t('wmDefault'),
+      canary: canaryLine(),
       opacity: Number($('#opacity').value) / 100,
       sizePct: Number($('#fontSize').value),
-      color: state.dni.color
-    };
+      color: s.color
+    });
   }
 
   function updateOutputs() {
@@ -453,90 +1036,22 @@
     $('#sizeOut').textContent = `${$('#fontSize').value}%`;
   }
 
-  function contrastStroke(hex) {
-    const n = parseInt(hex.slice(1), 16);
-    const r = (n >> 16) & 255;
-    const g = (n >> 8) & 255;
-    const b = n & 255;
-    const luma = 0.299 * r + 0.587 * g + 0.114 * b;
-    return luma > 140 ? '#000000' : '#ffffff';
-  }
-
-  /* Repeated diagonal watermark covering the whole image. */
-  function drawWatermark(ctx, w, h, opts) {
-    const size = Math.max(12, Math.round((Math.min(w, h) * opts.sizePct) / 100));
-
-    ctx.save();
-    ctx.font = `700 ${size}px ${FONT_STACK}`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.globalAlpha = opts.opacity;
-
-    const textWidth = ctx.measureText(opts.text).width;
-    const stepX = textWidth + size * 1.6;
-    const stepY = size * 3.2;
-    const reach = Math.hypot(w, h);
-    const rows = Math.ceil(reach / stepY) + 1;
-    const cols = Math.ceil(reach / stepX) + 2;
-
-    ctx.translate(w / 2, h / 2);
-    ctx.rotate(-Math.PI / 6);
-
-    ctx.fillStyle = opts.color;
-    ctx.strokeStyle = contrastStroke(opts.color);
-    ctx.lineWidth = Math.max(1, size / 14);
-    ctx.lineJoin = 'round';
-
-    for (let r = -rows; r <= rows; r++) {
-      const y = r * stepY;
-      const offset = (Math.abs(r) % 2) * (stepX / 2); // staggered rows
-      for (let c = -cols; c <= cols; c++) {
-        const x = c * stepX + offset;
-        ctx.strokeText(opts.text, x, y);
-        ctx.fillText(opts.text, x, y);
-      }
-    }
-    ctx.restore();
-  }
-
-  function drawPreview() {
-    const { base, w, h } = state.dni;
-    if (!base) return;
-
-    const canvas = $('#previewCanvas');
-    canvas.width = w;
-    canvas.height = h;
-    const ctx = canvas.getContext('2d');
-    ctx.drawImage(base, 0, 0, w, h);
-    drawWatermark(ctx, w, h, readControls());
-  }
-
-  function downloadProtectedImage() {
-    const canvas = $('#previewCanvas');
+  async function downloadDni() {
     if (!state.dni.base) return;
-
-    canvas.toBlob((blob) => {
-      if (!blob) {
-        setMsg('#dniMsg', t('downloadError'));
-        return;
-      }
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `escudo-protegido-${Date.now()}.jpg`;
-      document.body.append(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 5000);
+    try {
+      const blob = await canvasToBlob($('#previewCanvas'), 'image/jpeg', 0.92);
+      downloadBlob(blob, `escudo-protegido-${Date.now()}.jpg`);
       logUsage('dni_watermark');
-    }, 'image/jpeg', 0.92);
+    } catch (_) {
+      setMsg('#dniMsg', t('downloadError'));
+    }
   }
 
   /* =======================================================================
-   * 6. MODULE 2 — SCAM & PHISHING LINK INSPECTOR (URL API + RegExp)
+   * 6. TOOL 2 — SCAM MESSAGE & LINK INSPECTOR (URL API + RegExp)
    * ======================================================================= */
 
-  /* Pull the first link out of a pasted message (SMS, WhatsApp text...). */
+  /* Finds the first link in a pasted message (SMS, WhatsApp text...). */
   function extractCandidate(raw) {
     const text = raw.trim();
     const match =
@@ -556,38 +1071,28 @@
     for (let i = 1; i <= a.length; i++) {
       const cur = [i];
       for (let j = 1; j <= b.length; j++) {
-        cur[j] = Math.min(
-          prev[j] + 1,
-          cur[j - 1] + 1,
-          prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)
-        );
+        cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
       }
       prev = cur;
     }
     return prev[b.length];
   }
 
-  function matchesBrandKeyword(host, labels, kw) {
-    if (kw.length <= 4) {
-      const tokens = host.split(/[.\-_]+/);
-      return tokens.includes(kw);
-    }
-    const compact = host.replace(/[.\-_]/g, '');
-    return compact.includes(kw.replace(/-/g, ''));
+  function matchesBrandKeyword(host, kw) {
+    if (kw.length <= 4) return host.split(/[.\-_]+/).includes(kw);
+    return host.replace(/[.\-_]/g, '').includes(kw.replace(/-/g, ''));
   }
 
   function checkBrands(host, labels, add) {
     for (const brand of BRANDS) {
       const official = brand.official.some((d) => host === d || host.endsWith(`.${d}`));
       if (official) return; // genuine domain of a known service
-
-      if (brand.keywords.some((kw) => matchesBrandKeyword(host, labels, kw))) {
+      if (brand.keywords.some((kw) => matchesBrandKeyword(host, kw))) {
         add('flagBrand', 'high', { brand: brand.name });
         return;
       }
     }
-
-    // Typosquatting: second-level label is 1-2 edits away from a brand name.
+    // Typosquatting: the second-level label is 1-2 edits away from a brand name.
     const sld = labels.length >= 2 ? labels[labels.length - 2] : '';
     for (const brand of BRANDS) {
       const primary = brand.keywords[0].replace(/-/g, '');
@@ -601,125 +1106,180 @@
     }
   }
 
-  function analyzeLink(raw) {
-    const candidate = extractCandidate(raw);
-    if (!candidate) return null;
-
-    const hasProtocol = /^https?:\/\//i.test(candidate);
-    let url;
-    try {
-      url = new URL(hasProtocol ? candidate : `https://${candidate}`);
-    } catch (_) {
-      return null;
+  function findTriggers(raw) {
+    const hits = [];
+    for (const [cat, def] of Object.entries(TRIGGERS)) {
+      for (const term of def.words) {
+        const isUrdu = /[؀-ۿ]/.test(term);
+        // Latin terms match the whole word (e.g. "urgentemente"); Urdu has no \b support.
+        const re = isUrdu
+          ? new RegExp(escapeRe(term), 'gi')
+          : new RegExp(`\\b${escapeRe(term)}\\p{L}*`, 'giu');
+        let m;
+        while ((m = re.exec(raw)) !== null) {
+          hits.push({ cat, level: def.level, word: m[0], index: m.index, length: m[0].length });
+        }
+      }
     }
+    return hits;
+  }
 
-    const host = url.hostname.toLowerCase();
-    const labels = host.split('.').filter(Boolean);
-    const isIP = /^\d{1,3}(\.\d{1,3}){3}$/.test(host) || host.startsWith('[');
+  function analyzeText(raw) {
+    const candidate = extractCandidate(raw);
+    const hits = findTriggers(raw);
+    if (!candidate && hits.length === 0) return null;
+
     const flags = [];
     const add = (key, level, vars = {}) => flags.push({ key, level, vars });
+    let url = null;
+    let host = '';
+    let protocol = '';
 
-    if (!hasProtocol) add('flagNoProtocol', 'low');
-    if (url.protocol === 'http:') add('flagHttp', 'medium');
-    if (url.username || url.password) add('flagUserinfo', 'high');
-
-    if (isIP) {
-      add('flagIp', 'high', { host });
-    } else {
-      if (SHORTENERS.some((s) => host === s || host.endsWith(`.${s}`))) {
-        add('flagShortener', 'medium', { host });
+    if (candidate) {
+      const hasProtocol = /^https?:\/\//i.test(candidate);
+      try {
+        url = new URL(hasProtocol ? candidate : `https://${candidate}`);
+      } catch (_) {
+        url = null;
       }
-      if (host.includes('xn--')) add('flagPunycode', 'medium');
-
-      const tld = labels[labels.length - 1] || '';
-      if (SUSPICIOUS_TLDS.includes(tld)) add('flagTld', 'medium', { tld });
-
-      const effective = labels[0] === 'www' ? labels.length - 1 : labels.length;
-      const subs = Math.max(0, effective - 2);
-      if (subs >= 3) add('flagSubdomains', 'medium', { count: subs });
-
-      const hyphens = (host.match(/-/g) || []).length;
-      if (hyphens >= 3) add('flagHyphens', 'low', { count: hyphens });
-
-      checkBrands(host, labels, add);
     }
 
-    let haystack = `${url.pathname}${url.search}`;
-    try { haystack = decodeURIComponent(haystack); } catch (_) { /* keep raw */ }
-    haystack = haystack.toLowerCase();
-    const words = PRESSURE_WORDS.filter((w) => haystack.includes(w));
-    if (words.length) add('flagKeywords', 'low', { words: words.slice(0, 4).join(', ') });
+    if (url) {
+      host = url.hostname.toLowerCase();
+      protocol = url.protocol;
+      const labels = host.split('.').filter(Boolean);
+      const isIP = /^\d{1,3}(\.\d{1,3}){3}$/.test(host) || host.startsWith('[');
+
+      if (!/^https?:\/\//i.test(candidate)) add('flagNoProtocol', 'low');
+      if (url.protocol === 'http:') add('flagHttp', 'medium');
+      if (url.username || url.password) add('flagUserinfo', 'high');
+
+      if (isIP) {
+        add('flagIp', 'high', { host });
+      } else {
+        if (SHORTENERS.some((s) => host === s || host.endsWith(`.${s}`))) add('flagShortener', 'medium', { host });
+        if (host.includes('xn--')) add('flagPunycode', 'medium');
+
+        const tld = labels[labels.length - 1] || '';
+        if (SUSPICIOUS_TLDS.includes(tld)) add('flagTld', 'medium', { tld });
+
+        const effective = labels[0] === 'www' ? labels.length - 1 : labels.length;
+        const subs = Math.max(0, effective - 2);
+        if (subs >= 3) add('flagSubdomains', 'medium', { count: subs });
+
+        const hyphens = (host.match(/-/g) || []).length;
+        if (hyphens >= 3) add('flagHyphens', 'low', { count: hyphens });
+
+        checkBrands(host, labels, add);
+      }
+
+      let path = `${url.pathname}${url.search}`;
+      try { path = decodeURIComponent(path); } catch (_) { /* keep raw */ }
+      path = path.toLowerCase();
+      const words = PRESSURE_WORDS.filter((w) => path.includes(w));
+      if (words.length) add('flagKeywords', 'low', { words: words.slice(0, 4).join(', ') });
+    }
+
+    // One flag per scam-phrase category (first example shown).
+    for (const cat of Object.keys(TRIGGERS)) {
+      const hit = hits.find((h) => h.cat === cat);
+      if (hit) add('flagTrigger', hit.level, { cat: t(cat), word: hit.word });
+    }
 
     const count = (lvl) => flags.filter((f) => f.level === lvl).length;
     let risk = 'low';
     if (count('high') > 0 || count('medium') >= 2) risk = 'high';
     else if (count('medium') === 1 || count('low') >= 2) risk = 'medium';
 
-    return { url: url.href, host, protocol: url.protocol, flags, risk };
+    return { raw, candidate, url: url ? url.href : null, host, protocol, flags, hits, risk };
   }
 
-  function renderLinkResult(res) {
+  /* Builds the message with the link and scam phrases highlighted. */
+  function highlightNodes(raw, candidate, hits) {
+    const ranges = [];
+    if (candidate) {
+      const idx = raw.indexOf(candidate);
+      if (idx >= 0) ranges.push({ start: idx, end: idx + candidate.length, cls: 'hl-url', title: t('normalizedUrl') });
+    }
+    for (const h of hits) {
+      ranges.push({ start: h.index, end: h.index + h.length, cls: 'hl-term', title: t(h.cat) });
+    }
+    ranges.sort((a, b) => a.start - b.start);
+
+    const nodes = [];
+    let pos = 0;
+    for (const r of ranges) {
+      if (r.start < pos) continue; // skip overlapping ranges
+      if (r.start > pos) nodes.push(raw.slice(pos, r.start));
+      nodes.push(el('mark', { class: r.cls, title: r.title, text: raw.slice(r.start, r.end) }));
+      pos = r.end;
+    }
+    if (pos < raw.length) nodes.push(raw.slice(pos));
+    return nodes;
+  }
+
+  function renderLink() {
+    const res = state.link.res;
     const box = $('#linkResult');
+    const cardBox = $('#cardBox');
+    if (!res) {
+      box.hidden = true;
+      cardBox.hidden = true;
+      return;
+    }
     box.hidden = false;
+    cardBox.hidden = false;
+    $('#cardPreview').hidden = true;
+    $('#cardActions').hidden = true;
 
-    const flagItems = res.flags.map((f) =>
-      el('li', {}, [
-        el('span', { class: `dot dot-${f.level}`, 'aria-hidden': 'true' }),
-        el('span', { text: t(f.key, f.vars) })
-      ])
-    );
-
-    box.replaceChildren(
+    const children = [
       el('div', { class: 'result-head' }, [
         el('h2', { text: t('riskTitle') }),
         el('span', { class: `risk risk-${res.risk}`, text: t(RISK_KEY[res.risk]) })
-      ]),
-      el('dl', { class: 'details' }, [
+      ])
+    ];
+
+    if (res.url) {
+      children.push(el('dl', { class: 'details' }, [
         el('dt', { text: t('host') }),
         el('dd', { class: 'ltr mono wrap', dir: 'ltr', text: res.host }),
         el('dt', { text: t('protocol') }),
         el('dd', { class: 'ltr mono', dir: 'ltr', text: res.protocol.replace(':', '').toUpperCase() }),
         el('dt', { text: t('normalizedUrl') }),
         el('dd', { class: 'ltr mono wrap', dir: 'ltr', text: res.url })
-      ]),
+      ]));
+    }
+
+    children.push(
+      el('h3', { text: t('highlightTitle') }),
+      el('p', { class: 'muted small', text: t('highlightLegend') }),
+      el('div', { class: 'message-box', dir: 'auto' }, highlightNodes(res.raw, res.candidate, res.hits)),
       el('h3', { text: t('flagsTitle') }),
-      flagItems.length
-        ? el('ul', { class: 'flags' }, flagItems)
+      res.flags.length
+        ? el('ul', { class: 'flags' }, res.flags.map((f) => el('li', {}, [
+          el('span', { class: `dot dot-${f.level}`, 'aria-hidden': 'true' }),
+          el('span', { text: t(f.key, f.vars) })
+        ])))
         : el('p', { class: 'muted', text: t('noFlags') }),
       el('p', { class: 'advice', text: t('advice') })
     );
+
+    box.replaceChildren(...children);
   }
 
-  function renderLinkFromState() {
-    const res = analyzeLink(state.lastRaw);
-    if (!res) {
-      const box = $('#linkResult');
-      box.hidden = true;
-      setMsg('#linkMsg', t('noUrl'));
-      return;
-    }
-    setMsg('#linkMsg', '');
-    renderLinkResult(res);
-  }
-
-  function runLinkAnalysis() {
+  function runLinkAnalysis(logIt = true) {
     const raw = $('#linkInput').value;
-    state.lastRaw = raw;
-
-    if (!raw.trim()) {
-      $('#linkResult').hidden = true;
-      setMsg('#linkMsg', t('noUrl'));
-      return;
-    }
-    const res = analyzeLink(raw);
+    state.link.raw = raw;
+    const res = raw.trim() ? analyzeText(raw) : null;
+    state.link.res = res;
     if (!res) {
-      $('#linkResult').hidden = true;
       setMsg('#linkMsg', t('noUrl'));
+      renderLink();
       return;
     }
     setMsg('#linkMsg', '');
-    renderLinkResult(res);
-    logUsage('link_inspector');
+    renderLink();
+    if (logIt) logUsage('link_inspector');
   }
 
   async function pasteFromClipboard() {
@@ -743,101 +1303,740 @@
 
   function clearLinkPanel() {
     $('#linkInput').value = '';
-    state.lastRaw = '';
-    $('#linkResult').hidden = true;
+    state.link = { raw: '', res: null };
     setMsg('#linkMsg', '');
+    renderLink();
     $('#linkInput').focus();
   }
 
+  /* -------- Shareable warning card (Canvas, 1080×1080) -------- */
+  function buildWarningCard(res) {
+    const W = 1080;
+    const H = 1080;
+    const M = 80;
+    const rtl = state.lang === 'ur';
+    const c = document.createElement('canvas');
+    c.width = W;
+    c.height = H;
+    const ctx = c.getContext('2d');
+
+    const palette = { low: ['#15803d', '#064e3b'], medium: ['#d97706', '#78350f'], high: ['#dc2626', '#7f1d1d'] }[res.risk];
+    const grad = ctx.createLinearGradient(0, 0, W, H);
+    grad.addColorStop(0, palette[0]);
+    grad.addColorStop(1, palette[1]);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+
+    const L = rtl ? W - M : M;
+    ctx.direction = rtl ? 'rtl' : 'ltr';
+    ctx.textAlign = rtl ? 'right' : 'left';
+    ctx.textBaseline = 'top';
+    ctx.fillStyle = '#ffffff';
+
+    ctx.font = fontFor(800, 84);
+    ctx.fillText(t('cardTitle'), L, 90);
+
+    // Risk pill
+    ctx.font = fontFor(800, 46);
+    const pillText = `${t('cardRiskLabel')}: ${t(RISK_KEY[res.risk])}`;
+    const pw = ctx.measureText(pillText).width + 56;
+    const px = rtl ? L - pw : L;
+    ctx.fillStyle = '#ffffff';
+    roundRectPath(ctx, px, 220, pw, 84, 42);
+    ctx.fill();
+    ctx.fillStyle = palette[1];
+    ctx.textAlign = 'center';
+    ctx.fillText(pillText, px + pw / 2, 240);
+    ctx.textAlign = rtl ? 'right' : 'left';
+
+    // Reasons
+    ctx.fillStyle = '#ffffff';
+    let y = 370;
+    ctx.font = fontFor(700, 48);
+    ctx.fillText(t('cardReasons'), L, y);
+    y += 74;
+    const reasons = res.flags.slice(0, 4).map((f) => t(f.key, f.vars));
+    if (!reasons.length) reasons.push(t('cardNoReasons'));
+    ctx.font = fontFor(500, 40);
+    for (const r of reasons) {
+      for (const line of wrapText(ctx, `• ${r}`, W - 2 * M)) {
+        if (y > H - 260) break;
+        ctx.fillText(line, L, y);
+        y += 56;
+      }
+      y += 16;
+    }
+
+    // Footer
+    ctx.font = fontFor(500, 34);
+    ctx.globalAlpha = 0.9;
+    ctx.fillText(t('cardFooter'), L, H - 130);
+    ctx.globalAlpha = 1;
+    return c;
+  }
+
+  function onCardBuild() {
+    if (!state.link.res) return;
+    const canvas = buildWarningCard(state.link.res);
+    state.card = canvas;
+    const preview = $('#cardPreview');
+    preview.width = canvas.width;
+    preview.height = canvas.height;
+    preview.getContext('2d').drawImage(canvas, 0, 0);
+    preview.hidden = false;
+    $('#cardActions').hidden = false;
+    logUsage('warning_card');
+  }
+
+  async function onCardShare() {
+    if (!state.card) return;
+    const blob = await canvasToBlob(state.card, 'image/png');
+    await shareOrDownload(blob, 'escudo-alerta.png', t('cardTitle'));
+  }
+
+  async function onCardDownload() {
+    if (!state.card) return;
+    const blob = await canvasToBlob(state.card, 'image/png');
+    downloadBlob(blob, 'escudo-alerta.png');
+  }
+
   /* =======================================================================
-   * 7. INIT & EVENT WIRING
+   * 7. TOOL 3 — PHOTO SPY REPORT + METADATA STRIPPER (pure JS EXIF reader)
    * ======================================================================= */
-  function init() {
-    // Theme: saved choice, otherwise follow the system.
-    let savedTheme = null;
-    try { savedTheme = localStorage.getItem('ep-theme'); } catch (_) { /* ignore */ }
-    const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-    applyTheme(savedTheme || (prefersDark ? 'dark' : 'light'));
+  const TYPE_SIZE = { 1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 7: 1, 9: 4, 10: 8 };
 
-    // Language: saved choice, default Spanish.
-    let savedLang = null;
-    try { savedLang = localStorage.getItem('ep-lang'); } catch (_) { /* ignore */ }
-    applyLang(LANGS.includes(savedLang) ? savedLang : DEFAULT_LANG);
-
-    showTab('dni');
-
-    // Language switcher
-    $$('.lang-switch button').forEach((b) => {
-      b.addEventListener('click', () => applyLang(b.dataset.lang));
-    });
-
-    $('#themeToggle').addEventListener('click', () => {
-      applyTheme(state.theme === 'dark' ? 'light' : 'dark');
-    });
-
-    // Tabs
-    $$('.tab').forEach((b) => {
-      b.addEventListener('click', () => showTab(b.dataset.tab));
-    });
-
-    // DNI: file inputs (reset value so the same file can be picked again)
-    ['#fileGallery', '#fileCamera'].forEach((sel) => {
-      $(sel).addEventListener('change', (e) => {
-        const input = e.currentTarget;
-        loadImageFile(input.files && input.files[0]);
-        input.value = '';
-      });
-    });
-
-    // DNI: live controls
-    const liveInputs = ['#wmText', '#opacity', '#fontSize'];
-    liveInputs.forEach((sel) => {
-      $(sel).addEventListener('input', () => {
-        updateOutputs();
-        scheduleRedraw();
-      });
-    });
-
-    $$('.swatch').forEach((b) => {
-      b.addEventListener('click', () => {
-        state.dni.color = b.dataset.color;
-        $$('.swatch').forEach((s) => s.setAttribute('aria-pressed', String(s === b)));
-        $('#customColor').value = b.dataset.color;
-        scheduleRedraw();
-      });
-    });
-
-    $('#customColor').addEventListener('input', (e) => {
-      state.dni.color = e.target.value;
-      $$('.swatch').forEach((s) => s.setAttribute('aria-pressed', 'false'));
-      scheduleRedraw();
-    });
-
-    $('#grayscale').addEventListener('change', (e) => {
-      state.dni.grayscale = e.target.checked;
-      buildBase();
-      scheduleRedraw();
-    });
-
-    $('#downloadBtn').addEventListener('click', downloadProtectedImage);
-
-    // Link inspector
-    $('#pasteBtn').addEventListener('click', pasteFromClipboard);
-    $('#analyzeBtn').addEventListener('click', runLinkAnalysis);
-    $('#clearBtn').addEventListener('click', clearLinkPanel);
-    $('#linkInput').addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') runLinkAnalysis();
-    });
-
-    // Offline support and update prompt (only where service workers are allowed)
-    if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
-      setupServiceWorker();
+  function parseExif(buffer) {
+    const v = new DataView(buffer);
+    if (v.byteLength < 4 || v.getUint16(0) !== 0xffd8) return { notJpeg: true };
+    let off = 2;
+    try {
+      while (off + 4 <= v.byteLength) {
+        if (v.getUint8(off) !== 0xff) break;
+        const marker = v.getUint8(off + 1);
+        if (marker === 0xda || marker === 0xd9) break; // start of scan / end of image
+        const len = v.getUint16(off + 2);
+        // APP1 segment whose payload begins with "Exif\0\0"
+        if (marker === 0xe1 && off + 10 <= v.byteLength &&
+            v.getUint32(off + 4) === 0x45786966 && v.getUint16(off + 8) === 0) {
+          return readTiff(v, off + 10, off + 2 + len);
+        }
+        off += 2 + len;
+      }
+      return { none: true };
+    } catch (_) {
+      return { error: true };
     }
   }
 
-  /* Registers the service worker, offers an update banner when a new version
-     is waiting, and reloads once the user accepts it. The new worker is never
-     activated on its own, so the user is not interrupted mid-task. */
+  function readTiff(v, base, end) {
+    const le = v.getUint16(base) === 0x4949; // "II" = little-endian
+    const u16 = (o) => v.getUint16(base + o, le);
+    const u32 = (o) => v.getUint32(base + o, le);
+
+    function readIfd(ifdOff) {
+      const tags = {};
+      if (!ifdOff || base + ifdOff + 2 > end) return tags;
+      const n = u16(ifdOff);
+      for (let i = 0; i < n; i++) {
+        const e = ifdOff + 2 + i * 12;
+        if (base + e + 12 > end) break;
+        const type = u16(e + 2);
+        const count = u32(e + 4);
+        const size = (TYPE_SIZE[type] || 0) * count;
+        const dataOff = size <= 4 ? e + 8 : u32(e + 8);
+        tags[u16(e)] = { type, count, off: dataOff };
+      }
+      return tags;
+    }
+
+    function readAscii(tag) {
+      if (!tag) return '';
+      let s = '';
+      for (let i = 0; i < tag.count; i++) {
+        const c = v.getUint8(base + tag.off + i);
+        if (!c) break;
+        s += String.fromCharCode(c);
+      }
+      return s.trim();
+    }
+
+    function readRational(tag, i) {
+      const num = u32(tag.off + i * 8);
+      const den = u32(tag.off + i * 8 + 4);
+      return den ? num / den : 0;
+    }
+
+    const ifd0 = readIfd(u32(4));
+    const exif = ifd0[0x8769] ? readIfd(u32(ifd0[0x8769].off)) : {};
+    const gpsIfd = ifd0[0x8825] ? readIfd(u32(ifd0[0x8825].off)) : {};
+    const dateTag = exif[0x9003] || ifd0[0x0132];
+
+    let gps = null;
+    if (gpsIfd[2] && gpsIfd[4]) {
+      const dms = (tg) => readRational(tg, 0) + readRational(tg, 1) / 60 + readRational(tg, 2) / 3600;
+      let lat = dms(gpsIfd[2]);
+      let lon = dms(gpsIfd[4]);
+      if (readAscii(gpsIfd[1]).toUpperCase().startsWith('S')) lat = -lat;
+      if (readAscii(gpsIfd[3]).toUpperCase().startsWith('W')) lon = -lon;
+      if (Number.isFinite(lat) && Number.isFinite(lon) && (lat !== 0 || lon !== 0)) gps = { lat, lon };
+    }
+
+    const make = readAscii(ifd0[0x010f]);
+    const model = readAscii(ifd0[0x0110]);
+    const date = readAscii(dateTag).replace(/^(\d{4}):(\d{2}):(\d{2})/, '$1-$2-$3');
+    return { make, model, date, gps, hasAny: Boolean(make || model || date || gps) };
+  }
+
+  async function loadMetaFile(file) {
+    state.meta = { file, exif: null, clean: null };
+    setMsg('#metaMsg', '');
+    $('#metaStripBox').hidden = false;
+    $('#metaDownload').hidden = true;
+    $('#metaBefore').textContent = fmtKB(file.size);
+    $('#metaAfter').textContent = '—';
+    try {
+      state.meta.exif = parseExif(await readBytes(file));
+    } catch (_) {
+      state.meta.exif = { error: true };
+    }
+    renderMeta();
+    logUsage('spy_report');
+  }
+
+  function renderMeta() {
+    const box = $('#metaResult');
+    const data = state.meta.exif;
+    if (!state.meta.file || !data) {
+      box.hidden = true;
+      return;
+    }
+    box.hidden = false;
+    const kids = [el('h2', { text: t('metaTitle') })];
+
+    if (data.notJpeg) {
+      kids.push(el('p', { class: 'muted', text: t('metaNotJpeg') }));
+    } else if (data.error) {
+      kids.push(el('p', { class: 'msg', text: t('metaReadError') }));
+    } else if (!data.hasAny) {
+      kids.push(el('p', { class: 'muted', text: t('metaNoExif') }));
+    } else {
+      const rows = [];
+      if (data.make) rows.push(el('dt', { text: t('metaMake') }), el('dd', { text: data.make }));
+      if (data.model) rows.push(el('dt', { text: t('metaModel') }), el('dd', { text: data.model }));
+      if (data.date) rows.push(el('dt', { text: t('metaDate') }), el('dd', { class: 'ltr', dir: 'ltr', text: data.date }));
+      rows.push(el('dt', { text: t('metaGps') }));
+      if (data.gps) {
+        const { lat, lon } = data.gps;
+        rows.push(el('dd', { class: 'ltr', dir: 'ltr' }, [
+          el('span', { text: `${lat.toFixed(5)}, ${lon.toFixed(5)}` }),
+          el('br'),
+          el('a', {
+            href: `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=16/${lat}/${lon}`,
+            target: '_blank',
+            rel: 'noopener noreferrer',
+            text: t('metaMap')
+          })
+        ]));
+      } else {
+        rows.push(el('dd', { text: t('metaNoGps') }));
+      }
+      kids.push(el('dl', { class: 'details' }, rows));
+      if (data.gps) kids.push(el('p', { class: 'alert', text: t('metaWarnGps') }));
+    }
+    box.replaceChildren(...kids);
+  }
+
+  /* Re-draws the photo on a canvas: the re-encoded file carries no EXIF/GPS. */
+  async function stripMetadata() {
+    const file = state.meta.file;
+    if (!file) return;
+    const btn = $('#metaStrip');
+    btn.disabled = true;
+    try {
+      const img = await readFileAsImage(file);
+      const c = document.createElement('canvas');
+      c.width = img.naturalWidth;
+      c.height = img.naturalHeight;
+      c.getContext('2d').drawImage(img, 0, 0);
+      const blob = await canvasToBlob(c, 'image/jpeg', 0.92);
+      state.meta.clean = blob;
+      $('#metaAfter').textContent = fmtKB(blob.size);
+      $('#metaDownload').hidden = false;
+      setMsg('#metaMsg', '');
+      logUsage('metadata_strip');
+    } catch (_) {
+      setMsg('#metaMsg', t('errorImage'));
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  /* =======================================================================
+   * 8. TOOL 4 — ENCRYPTED SECRET STASH (PBKDF2 + AES-GCM, optional emoji)
+   * ======================================================================= */
+  const te = new TextEncoder();
+  const td = new TextDecoder();
+  const PBKDF2_ITER = 250000;
+
+  async function deriveKey(pass, salt) {
+    const base = await crypto.subtle.importKey('raw', te.encode(pass), 'PBKDF2', false, ['deriveKey']);
+    return crypto.subtle.deriveKey(
+      { name: 'PBKDF2', salt, iterations: PBKDF2_ITER, hash: 'SHA-256' },
+      base,
+      { name: 'AES-GCM', length: 256 },
+      false,
+      ['encrypt', 'decrypt']
+    );
+  }
+
+  // Layout: salt (16 bytes) | iv (12 bytes) | AES-GCM ciphertext + tag
+  async function encryptBytes(pass, text) {
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const key = await deriveKey(pass, salt);
+    const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, te.encode(text)));
+    const out = new Uint8Array(28 + ct.length);
+    out.set(salt, 0);
+    out.set(iv, 16);
+    out.set(ct, 28);
+    return out;
+  }
+
+  async function decryptBytes(pass, bytes) {
+    if (bytes.length < 29) fail('stashDecryptFail');
+    const salt = bytes.slice(0, 16);
+    const iv = bytes.slice(16, 28);
+    const ct = bytes.slice(28);
+    const key = await deriveKey(pass, salt);
+    try {
+      return td.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ct));
+    } catch (_) {
+      fail('stashDecryptFail');
+    }
+    return '';
+  }
+
+  function bytesToBase64(bytes) {
+    let s = '';
+    for (const b of bytes) s += String.fromCharCode(b);
+    return btoa(s);
+  }
+
+  function base64ToBytes(b64) {
+    let s;
+    try {
+      s = atob(b64.trim());
+    } catch (_) {
+      fail('stashDecryptFail');
+    }
+    return Uint8Array.from(s, (c) => c.charCodeAt(0));
+  }
+
+  // Each byte becomes two emojis (high nibble, low nibble).
+  function bytesToEmoji(bytes) {
+    let out = '';
+    for (const b of bytes) out += EMOJI[b >> 4] + EMOJI[b & 15];
+    return out;
+  }
+
+  function emojiToBytes(text) {
+    const chars = Array.from(text.replace(/\s+/g, ''));
+    if (!chars.length || chars.length % 2 !== 0) fail('stashBadEmoji');
+    const index = new Map(EMOJI.map((e, i) => [e, i]));
+    const out = new Uint8Array(chars.length / 2);
+    for (let i = 0; i < chars.length; i += 2) {
+      const hi = index.get(chars[i]);
+      const lo = index.get(chars[i + 1]);
+      if (hi === undefined || lo === undefined) fail('stashBadEmoji');
+      out[i / 2] = (hi << 4) | lo;
+    }
+    return out;
+  }
+
+  function updateStashLabels() {
+    const enc = state.stash.mode === 'encrypt';
+    $('#stashInputLabel').textContent = t(enc ? 'inputLabelEnc' : 'inputLabelDec');
+    $('#stashInput').placeholder = t(enc ? 'inputPlaceholderEnc' : 'inputPlaceholderDec');
+    $('#stashRun').textContent = t(enc ? 'runEnc' : 'runDec');
+    $('#formatSeg').hidden = !enc;
+    $$('[data-mode]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === state.stash.mode)));
+    $$('[data-format]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.format === state.stash.format)));
+  }
+
+  async function runStash() {
+    const pass = $('#stashPass').value;
+    const input = $('#stashInput').value;
+    const msg = $('#stashMsg');
+    msg.className = 'msg';
+    msg.textContent = '';
+    if (pass.length < 6) {
+      msg.textContent = t('stashNeedPass');
+      return;
+    }
+    if (!input.trim()) {
+      msg.textContent = t('stashNoInput');
+      return;
+    }
+    const btn = $('#stashRun');
+    btn.disabled = true;
+    try {
+      if (state.stash.mode === 'encrypt') {
+        const bytes = await encryptBytes(pass, input);
+        $('#stashOutput').value = state.stash.format === 'emoji'
+          ? bytesToEmoji(bytes)
+          : `ESC1:${bytesToBase64(bytes)}`;
+        logUsage(state.stash.format === 'emoji' ? 'secret_encrypt_emoji' : 'secret_encrypt');
+      } else {
+        const text = input.trim();
+        const bytes = text.startsWith('ESC1:') ? base64ToBytes(text.slice(5)) : emojiToBytes(text);
+        $('#stashOutput').value = await decryptBytes(pass, bytes);
+        logUsage('secret_decrypt');
+      }
+    } catch (e) {
+      msg.textContent = t(e.key || 'stashDecryptFail');
+      $('#stashOutput').value = '';
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  async function copyStashOutput() {
+    const value = $('#stashOutput').value;
+    if (!value) return;
+    const msg = $('#stashMsg');
+    try {
+      await navigator.clipboard.writeText(value);
+      msg.className = 'msg ok';
+      msg.textContent = t('copied');
+    } catch (_) {
+      $('#stashOutput').select();
+    }
+  }
+
+  /* =======================================================================
+   * 9. TOOL 5 — PASSWORD CRACK-TIME VISUALIZER (math only, nothing stored)
+   * ======================================================================= */
+  function estimateCrack(pw) {
+    const hasLower = /[a-z]/.test(pw);
+    const hasUpper = /[A-Z]/.test(pw);
+    const hasDigit = /[0-9]/.test(pw);
+    const hasSymbol = /[^a-zA-Z0-9]/.test(pw);
+    const classes = [hasLower, hasUpper, hasDigit, hasSymbol].filter(Boolean).length;
+    const pool = (hasLower ? 26 : 0) + (hasUpper ? 26 : 0) + (hasDigit ? 10 : 0) + (hasSymbol ? 33 : 0);
+    const bits = pw.length * Math.log2(Math.max(pool, 2));
+    const common = COMMON_PASSWORDS.includes(pw.toLowerCase());
+    // On average the attacker finds the password after half the space.
+    const seconds = common ? 0 : Math.pow(2, bits - 1) / RATE;
+    return { classes, bits, seconds, common };
+  }
+
+  function formatNumber(n) {
+    const loc = LOCALE[state.lang];
+    if (n >= 1e9) return n.toExponential(1).replace('e+', ' × 10^');
+    return n >= 10
+      ? Math.round(n).toLocaleString(loc)
+      : n.toLocaleString(loc, { maximumFractionDigits: 1 });
+  }
+
+  function humanTime(sec) {
+    if (!Number.isFinite(sec) || sec < 1) return { instant: true };
+    const years = sec / YEAR;
+    if (years >= 100) return { text: `${formatNumber(years / 100)} ${t('unitCentury')}` };
+    const units = [[YEAR, 'unitYear'], [86400, 'unitDay'], [3600, 'unitHour'], [60, 'unitMin'], [1, 'unitSec']];
+    for (const [size, key] of units) {
+      if (sec >= size) return { text: `${formatNumber(sec / size)} ${t(key)}` };
+    }
+    return { instant: true };
+  }
+
+  function renderCrack() {
+    const pw = $('#crackInput').value;
+    const fill = $('#meterFill');
+    const tips = $('#crackTips');
+    const common = $('#crackCommonNote');
+    if (!pw) {
+      fill.style.width = '0%';
+      fill.dataset.level = '';
+      $('#crackTime').textContent = '—';
+      $('#crackEntropy').textContent = '—';
+      common.hidden = true;
+      tips.replaceChildren();
+      return;
+    }
+    const r = estimateCrack(pw);
+    const time = r.common ? { instant: true } : humanTime(r.seconds);
+    const instant = Boolean(time.instant);
+    $('#crackTime').textContent = instant ? t('crackInstant') : time.text;
+    $('#crackEntropy').textContent = `2^${Math.round(r.bits)}`;
+
+    const pct = instant ? 3 : Math.min(100, Math.max(3, (Math.log10(Math.max(r.seconds, 1)) / 11.5) * 100));
+    fill.style.width = `${pct}%`;
+    fill.dataset.level = pct < 35 ? 'weak' : pct < 70 ? 'fair' : 'strong';
+    common.hidden = !r.common;
+
+    const list = [];
+    if (r.common) list.push('tipCommon');
+    if (pw.length < 14) list.push('tipLength');
+    if (r.classes < 3) list.push('tipMix');
+    list.push('tipPhrase', 'tipManager', 'tipTwoFactor');
+    tips.replaceChildren(...[...new Set(list)].map((k) => el('li', { text: t(k) })));
+  }
+
+  function randInt(n) {
+    const max = 0x100000000 - (0x100000000 % n); // rejection sampling: no modulo bias
+    let x;
+    do {
+      x = crypto.getRandomValues(new Uint32Array(1))[0];
+    } while (x >= max);
+    return x % n;
+  }
+
+  function generatePassword(len = 20) {
+    let out = '';
+    for (let i = 0; i < len; i++) out += GEN_CHARS[randInt(GEN_CHARS.length)];
+    return out;
+  }
+
+  /* =======================================================================
+   * 10. TOOL 6 — SENSITIVE INFO REDACTOR (pixelate or solid bar)
+   * ======================================================================= */
+  let redactDrag = null;
+
+  async function loadRedactFile(file) {
+    try {
+      const img = await readFileAsImage(file);
+      const original = makeWorkingCanvas(img);
+      Object.assign(state.redact, { original, w: original.width, h: original.height, rects: [], showOriginal: false });
+      setMsg('#redactMsg', '');
+      $('#redactEmpty').hidden = true;
+      $('#redactCanvas').hidden = false;
+      ['#redactCompare', '#redactDownload'].forEach((s) => { $(s).disabled = false; });
+      updateRedactLabels();
+      drawRedact();
+    } catch (_) {
+      setMsg('#redactMsg', t('errorImage'));
+    }
+  }
+
+  function normRect(a, b) {
+    return { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y) };
+  }
+
+  function pixelateRect(ctx, r, block) {
+    const sw = Math.max(1, Math.round(r.w / block));
+    const sh = Math.max(1, Math.round(r.h / block));
+    const tmp = document.createElement('canvas');
+    tmp.width = sw;
+    tmp.height = sh;
+    tmp.getContext('2d').drawImage(ctx.canvas, r.x, r.y, r.w, r.h, 0, 0, sw, sh);
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(tmp, 0, 0, sw, sh, r.x, r.y, r.w, r.h);
+    ctx.restore();
+  }
+
+  function paintRedacted(ctx, s) {
+    ctx.drawImage(s.original, 0, 0, s.w, s.h);
+    const block = Math.max(6, Math.round(Math.min(s.w, s.h) / 36));
+    for (const r of s.rects) {
+      if (r.mode === 'bar') {
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(r.x, r.y, r.w, r.h);
+      } else {
+        pixelateRect(ctx, r, block);
+      }
+    }
+  }
+
+  function drawRedact(preview) {
+    const s = state.redact;
+    if (!s.original) return;
+    const c = $('#redactCanvas');
+    c.width = s.w;
+    c.height = s.h;
+    const ctx = c.getContext('2d');
+    if (s.showOriginal) ctx.drawImage(s.original, 0, 0, s.w, s.h);
+    else paintRedacted(ctx, s);
+
+    if (preview) {
+      const r = normRect(preview.start, preview.cur);
+      ctx.save();
+      ctx.setLineDash([Math.max(8, s.w / 80), Math.max(6, s.w / 110)]);
+      ctx.lineWidth = Math.max(3, s.w / 400);
+      ctx.strokeStyle = '#facc15';
+      ctx.strokeRect(r.x, r.y, r.w, r.h);
+      ctx.restore();
+    }
+    $('#redactUndo').disabled = s.rects.length === 0 || s.showOriginal;
+    $('#redactClear').disabled = s.rects.length === 0 || s.showOriginal;
+  }
+
+  function updateRedactLabels() {
+    $('#redactCompare').textContent = t(state.redact.showOriginal ? 'redactCompareBack' : 'redactCompare');
+    $$('[data-rmode]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.rmode === state.redact.mode)));
+  }
+
+  async function downloadRedact() {
+    const s = state.redact;
+    if (!s.original) return;
+    const c = document.createElement('canvas');
+    c.width = s.w;
+    c.height = s.h;
+    paintRedacted(c.getContext('2d'), s); // always export the redacted version
+    try {
+      const blob = await canvasToBlob(c, 'image/jpeg', 0.92);
+      downloadBlob(blob, `escudo-difuminada-${Date.now()}.jpg`);
+      logUsage('redactor');
+    } catch (_) {
+      setMsg('#redactMsg', t('downloadError'));
+    }
+  }
+
+  /* =======================================================================
+   * 11. TOOL 7 — PRIVACY SCORE QUIZ + SHAREABLE SCORE CARD
+   * ======================================================================= */
+  function rankKey(score) {
+    if (score >= 85) return 'rankMaster';
+    if (score >= 65) return 'rankGuardian';
+    if (score >= 40) return 'rankApprentice';
+    return 'rankNovice';
+  }
+
+  function quizScore() {
+    const sum = state.score.answers.reduce((a, b) => a + b, 0);
+    const max = DICT.es.quiz.length * 2; // each answer is worth 0, 1 or 2 points
+    return Math.round((sum / max) * 100);
+  }
+
+  function renderQuiz() {
+    const quiz = DICT[state.lang].quiz;
+    const s = state.score;
+    if (s.done) {
+      $('#quizCard').hidden = true;
+      $('#scoreResult').hidden = false;
+      renderScoreResult();
+      return;
+    }
+    $('#quizCard').hidden = false;
+    $('#scoreResult').hidden = true;
+    const q = quiz[s.index];
+    $('#quizProgress').style.width = `${(s.index / quiz.length) * 100}%`;
+    $('#quizCount').textContent = t('scoreQuestion', { n: s.index + 1, total: quiz.length });
+    $('#quizQuestion').textContent = q.q;
+    $('#quizOptions').replaceChildren(...q.o.map((label, k) => {
+      const b = el('button', { type: 'button', class: 'quiz-opt', text: label });
+      b.addEventListener('click', () => answerQuiz(k));
+      return b;
+    }));
+  }
+
+  function answerQuiz(k) {
+    const s = state.score;
+    s.answers[s.index] = k;
+    s.index += 1;
+    if (s.index >= DICT.es.quiz.length) s.done = true;
+    renderQuiz();
+  }
+
+  function renderScoreResult() {
+    const quiz = DICT[state.lang].quiz;
+    const score = quizScore();
+    $('#scoreNumber').textContent = String(score);
+    const rankEl = $('#scoreRank');
+    rankEl.textContent = t(rankKey(score));
+    rankEl.className = `risk ${score >= 65 ? 'risk-low' : score >= 40 ? 'risk-medium' : 'risk-high'}`;
+
+    const tips = [];
+    state.score.answers.forEach((k, i) => { if (k < 2) tips.push(quiz[i].tip); });
+    const items = tips.length ? tips : [t('scoreTipsNone')];
+    $('#scoreTips').replaceChildren(...items.map((txt) => el('li', { text: txt })));
+    state.scoreCard = null;
+  }
+
+  function buildScoreCard(score, rank) {
+    const W = 1080;
+    const H = 1080;
+    const M = 90;
+    const rtl = state.lang === 'ur';
+    const c = document.createElement('canvas');
+    c.width = W;
+    c.height = H;
+    const ctx = c.getContext('2d');
+
+    const grad = ctx.createLinearGradient(0, 0, W, H);
+    grad.addColorStop(0, '#0f766e');
+    grad.addColorStop(1, '#1e3a8a');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+
+    const L = rtl ? W - M : M;
+    const align = rtl ? 'right' : 'left';
+    ctx.direction = rtl ? 'rtl' : 'ltr';
+    ctx.fillStyle = '#ffffff';
+    ctx.textBaseline = 'top';
+
+    ctx.textAlign = align;
+    ctx.font = fontFor(800, 56);
+    ctx.fillText(t('appName'), L, 90);
+    ctx.globalAlpha = 0.9;
+    ctx.font = fontFor(500, 44);
+    ctx.fillText(t('scoreCardCaption'), L, 166);
+    ctx.globalAlpha = 1;
+
+    ctx.textAlign = 'center';
+    ctx.font = fontFor(800, 300);
+    ctx.fillText(String(score), W / 2, 300);
+    ctx.font = fontFor(500, 48);
+    ctx.fillText(t('scoreOf'), W / 2, 620);
+
+    ctx.font = fontFor(800, 60);
+    const pw = ctx.measureText(rank).width + 90;
+    ctx.fillStyle = '#ffffff';
+    roundRectPath(ctx, W / 2 - pw / 2, 720, pw, 120, 60);
+    ctx.fill();
+    ctx.fillStyle = '#0f766e';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(rank, W / 2, 780);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.textBaseline = 'top';
+    ctx.textAlign = align;
+    ctx.globalAlpha = 0.9;
+    ctx.font = fontFor(500, 34);
+    ctx.fillText(t('cardFooter'), L, H - 130);
+    ctx.globalAlpha = 1;
+    return c;
+  }
+
+  function getScoreCard() {
+    if (!state.scoreCard) {
+      const score = quizScore();
+      state.scoreCard = buildScoreCard(score, t(rankKey(score)));
+    }
+    return state.scoreCard;
+  }
+
+  async function onScoreShare() {
+    const blob = await canvasToBlob(getScoreCard(), 'image/png');
+    await shareOrDownload(blob, 'escudo-puntuacion.png', t('scoreCardCaption'));
+    logUsage('privacy_score');
+  }
+
+  async function onScoreDownload() {
+    const blob = await canvasToBlob(getScoreCard(), 'image/png');
+    downloadBlob(blob, 'escudo-puntuacion.png');
+    logUsage('privacy_score');
+  }
+
+  function restartQuiz() {
+    state.score = { index: 0, answers: [], done: false };
+    renderQuiz();
+  }
+
+  /* =======================================================================
+   * 12. SERVICE WORKER UPDATE PROMPT (offline support)
+   * The new worker is never activated on its own: the user taps "Update".
+   * ======================================================================= */
   function setupServiceWorker() {
     const hadController = Boolean(navigator.serviceWorker.controller);
     let reloading = false;
@@ -878,15 +2077,188 @@
     });
   }
 
-  function updateInitialOutputs() { updateOutputs(); }
+  /* =======================================================================
+   * 13. EVENT WIRING
+   * ======================================================================= */
+  function bindEvents() {
+    // Language & theme
+    $$('.lang-switch button').forEach((b) => b.addEventListener('click', () => applyLang(b.dataset.lang)));
+    $('#themeToggle').addEventListener('click', () => applyTheme(state.theme === 'dark' ? 'light' : 'dark'));
+
+    // Tabs
+    $$('.tab').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
+
+    // 1. DNI watermark + canary tag
+    ['#fileGallery', '#fileCamera'].forEach((sel) => {
+      $(sel).addEventListener('change', (e) => {
+        const input = e.currentTarget;
+        const file = input.files && input.files[0];
+        input.value = ''; // allow picking the same file again
+        if (file) loadDniFile(file);
+      });
+    });
+    ['#wmText', '#canaryName', '#opacity', '#fontSize'].forEach((sel) => {
+      $(sel).addEventListener('input', () => {
+        updateOutputs();
+        scheduleDniRedraw();
+      });
+    });
+    $$('.chip[data-chip]').forEach((b) => b.addEventListener('click', () => {
+      $('#canaryName').value = t(b.dataset.chip);
+      scheduleDniRedraw();
+    }));
+    $$('.swatch').forEach((b) => b.addEventListener('click', () => {
+      state.dni.color = b.dataset.color;
+      $$('.swatch').forEach((s) => s.setAttribute('aria-pressed', String(s === b)));
+      $('#customColor').value = b.dataset.color;
+      scheduleDniRedraw();
+    }));
+    $('#customColor').addEventListener('input', (e) => {
+      state.dni.color = e.target.value;
+      $$('.swatch').forEach((s) => s.setAttribute('aria-pressed', 'false'));
+      scheduleDniRedraw();
+    });
+    $('#grayscale').addEventListener('change', (e) => {
+      state.dni.grayscale = e.target.checked;
+      buildDniBase();
+      scheduleDniRedraw();
+    });
+    $('#downloadBtn').addEventListener('click', downloadDni);
+
+    // 2. Message & link inspector + warning card
+    $('#pasteBtn').addEventListener('click', pasteFromClipboard);
+    $('#analyzeBtn').addEventListener('click', () => runLinkAnalysis(true));
+    $('#clearBtn').addEventListener('click', clearLinkPanel);
+    $$('.chip[data-sample]').forEach((b) => b.addEventListener('click', () => {
+      $('#linkInput').value = t(b.dataset.sample);
+      runLinkAnalysis(true);
+    }));
+    $('#cardBtn').addEventListener('click', onCardBuild);
+    $('#cardShare').addEventListener('click', onCardShare);
+    $('#cardDownload').addEventListener('click', onCardDownload);
+
+    // 3. Photo spy report + metadata stripper
+    $('#metaFile').addEventListener('change', (e) => {
+      const input = e.currentTarget;
+      const file = input.files && input.files[0];
+      input.value = '';
+      if (file) loadMetaFile(file);
+    });
+    $('#metaStrip').addEventListener('click', stripMetadata);
+    $('#metaDownload').addEventListener('click', () => {
+      if (state.meta.clean) downloadBlob(state.meta.clean, `escudo-sin-metadatos-${Date.now()}.jpg`);
+    });
+
+    // 4. Encrypted secret stash
+    $$('[data-mode]').forEach((b) => b.addEventListener('click', () => {
+      state.stash.mode = b.dataset.mode;
+      $('#stashOutput').value = '';
+      updateStashLabels();
+    }));
+    $$('[data-format]').forEach((b) => b.addEventListener('click', () => {
+      state.stash.format = b.dataset.format;
+      updateStashLabels();
+    }));
+    $('#stashRun').addEventListener('click', runStash);
+    $('#stashCopy').addEventListener('click', copyStashOutput);
+
+    // 5. Password crack-time visualizer
+    $('#crackInput').addEventListener('input', renderCrack);
+    $('#crackGen').addEventListener('click', () => {
+      $('#crackInput').value = generatePassword();
+      renderCrack();
+      logUsage('crack_check');
+    });
+    $('#crackClear').addEventListener('click', () => {
+      $('#crackInput').value = '';
+      renderCrack();
+    });
+
+    // 6. Sensitive info redactor
+    $('#redactFile').addEventListener('change', (e) => {
+      const input = e.currentTarget;
+      const file = input.files && input.files[0];
+      input.value = '';
+      if (file) loadRedactFile(file);
+    });
+    $$('[data-rmode]').forEach((b) => b.addEventListener('click', () => {
+      state.redact.mode = b.dataset.rmode;
+      updateRedactLabels();
+    }));
+    const rc = $('#redactCanvas');
+    const pointAt = (e) => {
+      const r = rc.getBoundingClientRect();
+      return { x: (e.clientX - r.left) * (rc.width / r.width), y: (e.clientY - r.top) * (rc.height / r.height) };
+    };
+    rc.addEventListener('pointerdown', (e) => {
+      if (!state.redact.original || state.redact.showOriginal) return;
+      rc.setPointerCapture(e.pointerId);
+      const p = pointAt(e);
+      redactDrag = { start: p, cur: p };
+    });
+    rc.addEventListener('pointermove', (e) => {
+      if (!redactDrag) return;
+      redactDrag.cur = pointAt(e);
+      drawRedact(redactDrag);
+    });
+    const endRedactDrag = (e) => {
+      if (!redactDrag) return;
+      const r = normRect(redactDrag.start, pointAt(e));
+      redactDrag = null;
+      if (r.w > 6 && r.h > 6) {
+        state.redact.rects.push({ x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.w), h: Math.round(r.h), mode: state.redact.mode });
+      }
+      drawRedact();
+    };
+    rc.addEventListener('pointerup', endRedactDrag);
+    rc.addEventListener('pointercancel', () => { redactDrag = null; drawRedact(); });
+    $('#redactCompare').addEventListener('click', () => {
+      state.redact.showOriginal = !state.redact.showOriginal;
+      updateRedactLabels();
+      drawRedact();
+    });
+    $('#redactUndo').addEventListener('click', () => {
+      state.redact.rects.pop();
+      drawRedact();
+    });
+    $('#redactClear').addEventListener('click', () => {
+      state.redact.rects = [];
+      drawRedact();
+    });
+    $('#redactDownload').addEventListener('click', downloadRedact);
+
+    // 7. Privacy score
+    $('#scoreRestart').addEventListener('click', restartQuiz);
+    $('#scoreShare').addEventListener('click', onScoreShare);
+    $('#scoreDownload').addEventListener('click', onScoreDownload);
+  }
+
+  function init() {
+    let savedTheme = null;
+    let savedLang = null;
+    try {
+      savedTheme = localStorage.getItem('ep-theme');
+      savedLang = localStorage.getItem('ep-lang');
+    } catch (_) { /* storage may be blocked */ }
+
+    const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    applyTheme(savedTheme || (prefersDark ? 'dark' : 'light'));
+    bindEvents();
+    showTab('dni');
+    applyLang(LANGS.includes(savedLang) ? savedLang : DEFAULT_LANG);
+
+    // Offline support (only where service workers are allowed: https or localhost)
+    if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+      setupServiceWorker();
+    }
+  }
 
   /* =======================================================================
-   * 8. OPTIONAL: ANONYMOUS USAGE COUNTER (SUPABASE) — MODULAR
+   * 14. OPTIONAL: ANONYMOUS USAGE COUNTER (SUPABASE) — MODULAR
    * -----------------------------------------------------------------------
-   * Sends ONLY anonymous counts: { tool_used, language, created_at }.
-   * Never sends images, links, watermark text, IP addresses or identifiers.
-   *
-   * Leave both constants empty to keep the app 100% offline (no requests).
+   * Sends ONLY anonymous aggregate events: { tool_used, language, created_at }.
+   * Never sends images, links, messages, passphrases, passwords, IP addresses
+   * or identifiers. Leave both constants empty to stay 100% offline.
    *
    * To enable:
    *   1. In Supabase, open the SQL editor and run:
@@ -928,5 +2300,4 @@
 
   /* ----------------------------------------------------------------------- */
   init();
-  updateInitialOutputs();
 })();

@@ -2,7 +2,7 @@
    Nothing the user processes is ever cached or sent anywhere: images and
    links only live in memory inside the page. */
 
-const CACHE = 'escudo-privado-v2';
+const CACHE = 'escudo-privado-v3';
 const SHELL = [
   './',
   './index.html',

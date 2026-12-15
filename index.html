@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#0f766e">
-  <meta name="description" content="Escudo Privado: herramientas de privacidad que funcionan 100% en tu dispositivo.">
+  <meta name="description" content="Escudo Privado: herramientas de privacidad y anti-estafa que funcionan 100% en tu dispositivo.">
   <meta name="referrer" content="no-referrer">
   <title>Escudo Privado</title>
   <link rel="manifest" href="manifest.json">
@@ -57,11 +57,16 @@
     </section>
 
     <nav class="tabs" role="tablist" aria-label="Herramientas">
-      <button type="button" role="tab" class="tab" id="tab-dni" data-tab="dni" aria-controls="panel-dni" aria-selected="true" data-i18n="tabDni">Marca de agua DNI</button>
-      <button type="button" role="tab" class="tab" id="tab-link" data-tab="link" aria-controls="panel-link" aria-selected="false" tabindex="-1" data-i18n="tabLink">Inspector de enlaces</button>
+      <button type="button" role="tab" class="tab" id="tab-dni" data-tab="dni" aria-controls="panel-dni" aria-selected="true" data-i18n="tabDni">Marca DNI</button>
+      <button type="button" role="tab" class="tab" id="tab-link" data-tab="link" aria-controls="panel-link" aria-selected="false" tabindex="-1" data-i18n="tabLink">Enlaces</button>
+      <button type="button" role="tab" class="tab" id="tab-meta" data-tab="meta" aria-controls="panel-meta" aria-selected="false" tabindex="-1" data-i18n="tabMeta">Metadatos</button>
+      <button type="button" role="tab" class="tab" id="tab-stash" data-tab="stash" aria-controls="panel-stash" aria-selected="false" tabindex="-1" data-i18n="tabStash">Secretos</button>
+      <button type="button" role="tab" class="tab" id="tab-crack" data-tab="crack" aria-controls="panel-crack" aria-selected="false" tabindex="-1" data-i18n="tabCrack">Contraseña</button>
+      <button type="button" role="tab" class="tab" id="tab-redact" data-tab="redact" aria-controls="panel-redact" aria-selected="false" tabindex="-1" data-i18n="tabRedact">Difuminar</button>
+      <button type="button" role="tab" class="tab" id="tab-score" data-tab="score" aria-controls="panel-score" aria-selected="false" tabindex="-1" data-i18n="tabScore">Mi score</button>
     </nav>
 
-    <!-- ===================== MODULE 1: DNI WATERMARK ===================== -->
+    <!-- ===================== 1. DNI WATERMARK + CANARY TAG ===================== -->
     <section id="panel-dni" class="panel" role="tabpanel" aria-labelledby="tab-dni">
       <div class="card">
         <h2 data-i18n="dniTitle">Protege tu documento</h2>
@@ -90,6 +95,18 @@
           <span data-i18n="wmText">Texto de la marca de agua</span>
           <input id="wmText" type="text" maxlength="80" autocomplete="off" data-i18n-placeholder="wmDefault" placeholder="COPIA NO VÁLIDA - SOLO TRÁMITE">
         </label>
+
+        <div class="field">
+          <span data-i18n="canaryLabel">Etiqueta de rastreo (destinatario o uso)</span>
+          <input id="canaryName" type="text" maxlength="40" autocomplete="off" data-i18n-placeholder="canaryPlaceholder" placeholder="Ej.: Banco Santander, alquiler del piso">
+          <div class="chips">
+            <button type="button" class="chip" data-chip="chipBank" data-i18n="chipBank">Banco</button>
+            <button type="button" class="chip" data-chip="chipRent" data-i18n="chipRent">Alquiler</button>
+            <button type="button" class="chip" data-chip="chipJob" data-i18n="chipJob">Empleo</button>
+            <button type="button" class="chip" data-chip="chipProcedure" data-i18n="chipProcedure">Trámite</button>
+          </div>
+          <p class="muted small" data-i18n="canaryHelp">Se estampa un código único con el destinatario y la fecha.</p>
+        </div>
 
         <div class="field">
           <span class="field-head">
@@ -126,33 +143,211 @@
           <span data-i18n="grayscale">Convertir a blanco y negro (recomendado)</span>
         </label>
 
-        <button id="downloadBtn" type="button" class="btn btn-primary btn-block" disabled data-i18n="download">Descargar imagen protegida</button>
-        <p class="muted small" data-i18n="metaNote">La imagen se redibuja en un lienzo, así se eliminan los metadatos.</p>
+        <button id="downloadBtn" type="button" class="btn btn-primary btn-block" disabled data-i18n="download">Descargar</button>
+        <p class="muted small" data-i18n="metaNote">La imagen se redibuja en un lienzo.</p>
       </div>
     </section>
 
-    <!-- ===================== MODULE 2: LINK INSPECTOR ===================== -->
+    <!-- ===================== 2. LINK & MESSAGE INSPECTOR + WARNING CARD ===================== -->
     <section id="panel-link" class="panel" role="tabpanel" aria-labelledby="tab-link" hidden>
       <div class="card">
-        <h2 data-i18n="linkTitle">Revisa un enlace sospechoso</h2>
-        <p class="muted" data-i18n="linkHelp">Pega el enlace o el mensaje completo recibido por SMS o WhatsApp.</p>
+        <h2 data-i18n="linkTitle">Revisa un mensaje o enlace sospechoso</h2>
+        <p class="muted" data-i18n="linkHelp">Pega el mensaje completo o el enlace recibido por SMS o WhatsApp.</p>
 
         <label class="field">
-          <span data-i18n="linkLabel">Enlace o mensaje</span>
-          <div class="input-row">
-            <input id="linkInput" type="text" dir="ltr" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" data-i18n-placeholder="linkPlaceholder" placeholder="Pega aquí el enlace...">
-            <button id="pasteBtn" type="button" class="btn btn-secondary" data-i18n="paste">Pegar</button>
-          </div>
+          <span data-i18n="linkLabel">Mensaje o enlace</span>
+          <textarea id="linkInput" rows="3" dir="auto" autocomplete="off" autocapitalize="off" spellcheck="false" data-i18n-placeholder="linkPlaceholder" placeholder="Pega aquí el mensaje o el enlace..."></textarea>
         </label>
 
         <div class="btn-row">
+          <button id="pasteBtn" type="button" class="btn btn-secondary" data-i18n="paste">Pegar</button>
           <button id="analyzeBtn" type="button" class="btn btn-primary" data-i18n="analyze">Analizar</button>
           <button id="clearBtn" type="button" class="btn btn-ghost" data-i18n="clear">Borrar</button>
+        </div>
+
+        <div class="field">
+          <span class="small muted" data-i18n="sampleLabel">Prueba con un ejemplo:</span>
+          <div class="chips">
+            <button type="button" class="chip" data-sample="sampleBankText" data-i18n="sampleBank">Banco</button>
+            <button type="button" class="chip" data-sample="sampleDeliveryText" data-i18n="sampleDelivery">Paquete</button>
+            <button type="button" class="chip" data-sample="sampleIpText" data-i18n="sampleIp">Premio</button>
+            <button type="button" class="chip" data-sample="sampleSafeText" data-i18n="sampleSafe">Factura</button>
+          </div>
         </div>
         <p id="linkMsg" class="msg" role="status" aria-live="polite"></p>
       </div>
 
       <div id="linkResult" class="card result" hidden aria-live="polite"></div>
+
+      <div id="cardBox" class="card" hidden>
+        <button id="cardBtn" type="button" class="btn btn-primary btn-block" data-i18n="cardBtn">Crear tarjeta de alerta</button>
+        <canvas id="cardPreview" hidden aria-label="Tarjeta de alerta"></canvas>
+        <div id="cardActions" class="btn-row" hidden>
+          <button id="cardShare" type="button" class="btn btn-primary" data-i18n="share">Compartir</button>
+          <button id="cardDownload" type="button" class="btn btn-secondary" data-i18n="download">Descargar</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== 3. PHOTO SPY REPORT + METADATA STRIPPER ===================== -->
+    <section id="panel-meta" class="panel" role="tabpanel" aria-labelledby="tab-meta" hidden>
+      <div class="card">
+        <h2 data-i18n="metaTitle">Qué revela tu foto</h2>
+        <p class="muted" data-i18n="metaHelp">Lee los datos ocultos (EXIF) de una foto JPEG sin subirla.</p>
+        <div class="btn-row">
+          <label class="btn btn-primary">
+            <span data-i18n="pickPhoto">Elegir foto</span>
+            <input id="metaFile" class="sr-only" type="file" accept="image/*">
+          </label>
+        </div>
+        <p id="metaMsg" class="msg" role="status" aria-live="polite"></p>
+      </div>
+
+      <div id="metaResult" class="card" hidden></div>
+
+      <div id="metaStripBox" class="card" hidden>
+        <button id="metaStrip" type="button" class="btn btn-primary btn-block" data-i18n="metaStrip">Eliminar metadatos y generar copia</button>
+        <div class="stat-grid">
+          <div class="stat"><span class="muted small" data-i18n="metaSizeBefore">Antes</span><strong id="metaBefore">—</strong></div>
+          <div class="stat"><span class="muted small" data-i18n="metaSizeAfter">Después</span><strong id="metaAfter">—</strong></div>
+        </div>
+        <p class="muted small" data-i18n="metaNote">La imagen se redibuja en un lienzo.</p>
+        <button id="metaDownload" type="button" class="btn btn-secondary btn-block" hidden data-i18n="metaStripDownload">Descargar copia limpia</button>
+      </div>
+    </section>
+
+    <!-- ===================== 4. ENCRYPTED SECRET STASH (AES-GCM) ===================== -->
+    <section id="panel-stash" class="panel" role="tabpanel" aria-labelledby="tab-stash" hidden>
+      <div class="card">
+        <h2 data-i18n="stashTitle">Caja fuerte de texto</h2>
+        <p class="muted" data-i18n="stashHelp">Cifra una nota con tu contraseña.</p>
+
+        <div class="seg" role="group">
+          <button type="button" class="seg-btn" data-mode="encrypt" aria-pressed="true" data-i18n="modeEncrypt">Cifrar</button>
+          <button type="button" class="seg-btn" data-mode="decrypt" aria-pressed="false" data-i18n="modeDecrypt">Descifrar</button>
+        </div>
+
+        <div class="seg" id="formatSeg" role="group">
+          <button type="button" class="seg-btn" data-format="text" aria-pressed="true" data-i18n="formatText">Texto</button>
+          <button type="button" class="seg-btn" data-format="emoji" aria-pressed="false" data-i18n="formatEmoji">Emoji 😀</button>
+        </div>
+
+        <label class="field">
+          <span data-i18n="passLabel">Contraseña (passphrase)</span>
+          <input id="stashPass" type="password" autocomplete="new-password" data-i18n-placeholder="passPlaceholder" placeholder="Mínimo 6 caracteres">
+        </label>
+
+        <label class="field">
+          <span id="stashInputLabel" data-i18n="inputLabelEnc">Texto a cifrar</span>
+          <textarea id="stashInput" rows="4" dir="auto" spellcheck="false"></textarea>
+        </label>
+
+        <div class="btn-row">
+          <button id="stashRun" type="button" class="btn btn-primary" data-i18n="runEnc">Cifrar</button>
+        </div>
+
+        <label class="field">
+          <span data-i18n="outputLabel">Resultado</span>
+          <textarea id="stashOutput" rows="4" readonly dir="auto" spellcheck="false"></textarea>
+        </label>
+        <div class="btn-row">
+          <button id="stashCopy" type="button" class="btn btn-secondary" data-i18n="copy">Copiar</button>
+        </div>
+        <p id="stashMsg" class="msg" role="status" aria-live="polite"></p>
+      </div>
+    </section>
+
+    <!-- ===================== 5. PASSWORD CRACK-TIME VISUALIZER ===================== -->
+    <section id="panel-crack" class="panel" role="tabpanel" aria-labelledby="tab-crack" hidden>
+      <div class="card">
+        <h2 data-i18n="crackTitle">Medidor de fuerza de contraseñas</h2>
+        <p class="alert" data-i18n="crackWarn">No escribas contraseñas reales que uses.</p>
+
+        <label class="field">
+          <span data-i18n="crackLabel">Contraseña de prueba</span>
+          <input id="crackInput" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" data-i18n-placeholder="crackPlaceholder" placeholder="Ej.: Tr3s-Gatos!">
+        </label>
+
+        <div class="btn-row">
+          <button id="crackGen" type="button" class="btn btn-primary" data-i18n="crackGen">Generar segura</button>
+          <button id="crackClear" type="button" class="btn btn-ghost" data-i18n="crackClear">Borrar</button>
+        </div>
+
+        <div class="meter" aria-hidden="true"><div id="meterFill" class="meter-fill"></div></div>
+
+        <div class="details">
+          <span class="muted" data-i18n="crackTimeLabel">Tiempo estimado para descifrarla</span>
+          <strong id="crackTime" class="crack-time">—</strong>
+          <span class="muted" data-i18n="crackEntropyLabel">Combinaciones posibles</span>
+          <span id="crackEntropy" class="mono">—</span>
+        </div>
+        <p id="crackCommonNote" class="msg" hidden data-i18n="crackCommon">Es una contraseña muy común.</p>
+        <p class="muted small" data-i18n="crackRateNote">Supone 100 mil millones de intentos por segundo.</p>
+
+        <h3 data-i18n="crackTipsTitle">Consejos</h3>
+        <ul id="crackTips" class="tips"></ul>
+      </div>
+    </section>
+
+    <!-- ===================== 6. SENSITIVE INFO REDACTOR ===================== -->
+    <section id="panel-redact" class="panel" role="tabpanel" aria-labelledby="tab-redact" hidden>
+      <div class="card">
+        <h2 data-i18n="redactTitle">Tapa datos sensibles</h2>
+        <p class="muted" data-i18n="redactHelp">Arrastra sobre el rostro, el teléfono o el IBAN.</p>
+
+        <div class="btn-row">
+          <label class="btn btn-primary">
+            <span data-i18n="pickGallery">Elegir de la galería</span>
+            <input id="redactFile" class="sr-only" type="file" accept="image/*">
+          </label>
+        </div>
+
+        <div class="seg" role="group">
+          <button type="button" class="seg-btn" data-rmode="pixel" aria-pressed="true" data-i18n="redactModePixel">Pixelar</button>
+          <button type="button" class="seg-btn" data-rmode="bar" aria-pressed="false" data-i18n="redactModeBar">Barra negra</button>
+        </div>
+
+        <div class="canvas-wrap redact-wrap">
+          <p id="redactEmpty" class="muted empty" data-i18n="redactNeedImage">Carga una foto primero.</p>
+          <canvas id="redactCanvas" hidden aria-label="Editor de difuminado"></canvas>
+        </div>
+
+        <div class="btn-row">
+          <button id="redactCompare" type="button" class="btn btn-secondary" disabled data-i18n="redactCompare">Ver original</button>
+          <button id="redactUndo" type="button" class="btn btn-ghost" disabled data-i18n="redactUndo">Deshacer</button>
+          <button id="redactClear" type="button" class="btn btn-ghost" disabled data-i18n="redactClear">Quitar todo</button>
+        </div>
+        <p class="muted small" data-i18n="redactHint">Consejo: cubre con holgura.</p>
+        <button id="redactDownload" type="button" class="btn btn-primary btn-block" disabled data-i18n="redactDownload">Descargar imagen censurada</button>
+        <p id="redactMsg" class="msg" role="status" aria-live="polite"></p>
+      </div>
+    </section>
+
+    <!-- ===================== 7. PRIVACY SCORE QUIZ + SHAREABLE CARD ===================== -->
+    <section id="panel-score" class="panel" role="tabpanel" aria-labelledby="tab-score" hidden>
+      <div id="quizCard" class="card">
+        <h2 data-i18n="scoreTitle">Tu puntuación de privacidad</h2>
+        <p class="muted" data-i18n="scoreHelp">8 preguntas sobre tus hábitos.</p>
+        <div class="progress" aria-hidden="true"><div id="quizProgress" class="progress-fill"></div></div>
+        <p id="quizCount" class="muted small"></p>
+        <p id="quizQuestion" class="quiz-q"></p>
+        <div id="quizOptions" class="quiz-options"></div>
+      </div>
+
+      <div id="scoreResult" class="card" hidden>
+        <div class="score-hero">
+          <span id="scoreNumber" class="score-number">0</span>
+          <span class="muted" data-i18n="scoreOf">de 100</span>
+        </div>
+        <span id="scoreRank" class="risk risk-low">—</span>
+        <h3 data-i18n="scoreTipsTitle">Mejoras para ti</h3>
+        <ul id="scoreTips" class="tips"></ul>
+        <div class="btn-row">
+          <button id="scoreShare" type="button" class="btn btn-primary" data-i18n="share">Compartir</button>
+          <button id="scoreDownload" type="button" class="btn btn-secondary" data-i18n="download">Descargar</button>
+          <button id="scoreRestart" type="button" class="btn btn-ghost" data-i18n="scoreRestart">Repetir el test</button>
+        </div>
+      </div>
     </section>
 
   </main>
