@@ -2,7 +2,7 @@
    Nothing the user processes is ever cached or sent anywhere: images and
    links only live in memory inside the page. */
 
-const CACHE = 'escudo-privado-v1';
+const CACHE = 'escudo-privado-v2';
 const SHELL = [
   './',
   './index.html',
@@ -16,8 +16,13 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE)
       .then((cache) => cache.addAll(SHELL))
-      .then(() => self.skipWaiting())
   );
+  // Deliberately no skipWaiting() here: the page asks the user first (update banner).
+});
+
+// Sent by the page when the user taps "Update".
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {

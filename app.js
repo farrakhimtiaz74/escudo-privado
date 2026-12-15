@@ -21,6 +21,8 @@
       langLabel: 'Idioma',
       themeToggle: 'Cambiar tema claro/oscuro',
       footer: 'Sin servidores · Sin rastreadores · Sin cuentas',
+      updateText: 'Hay una nueva versión disponible.',
+      updateBtn: 'Actualizar',
 
       dniTitle: 'Protege tu documento',
       dniHelp: 'Sube una foto de tu DNI o pasaporte. Se añadirá una marca de agua antifraude antes de compartirla.',
@@ -88,6 +90,8 @@
       langLabel: 'زبان',
       themeToggle: 'روشن/تاریک موڈ تبدیل کریں',
       footer: 'کوئی سرور نہیں · کوئی ٹریکر نہیں · کوئی اکاؤنٹ نہیں',
+      updateText: 'نئی نسخہ دستیاب ہے۔',
+      updateBtn: 'اپ ڈیٹ کریں',
 
       dniTitle: 'اپنے دستاویز کی حفاظت کریں',
       dniHelp: 'اپنے شناختی کارڈ یا پاسپورٹ کی تصویر منتخب کریں۔ شیئر کرنے سے پہلے اس پر دھوکہ دہی سے بچاؤ کا واٹر مارک لگ جائے گا۔',
@@ -155,6 +159,8 @@
       langLabel: 'Language',
       themeToggle: 'Toggle light/dark theme',
       footer: 'No servers · No trackers · No accounts',
+      updateText: 'A new version is available.',
+      updateBtn: 'Update',
 
       dniTitle: 'Protect your document',
       dniHelp: 'Upload a photo of your ID card or passport. An anti-fraud watermark is added before you share it.',
@@ -823,12 +829,53 @@
       if (e.key === 'Enter') runLinkAnalysis();
     });
 
-    // Offline support (only where service workers are allowed: https or localhost)
+    // Offline support and update prompt (only where service workers are allowed)
     if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('sw.js').catch(() => { /* app still works online */ });
-      });
+      setupServiceWorker();
     }
+  }
+
+  /* Registers the service worker, offers an update banner when a new version
+     is waiting, and reloads once the user accepts it. The new worker is never
+     activated on its own, so the user is not interrupted mid-task. */
+  function setupServiceWorker() {
+    const hadController = Boolean(navigator.serviceWorker.controller);
+    let reloading = false;
+
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      // Skip the first install (no previous version to replace).
+      if (!hadController || reloading) return;
+      reloading = true;
+      location.reload();
+    });
+
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js').then((reg) => {
+        const banner = $('#updateBanner');
+        const updateBtn = $('#updateBtn');
+
+        const offerUpdate = () => {
+          if (!navigator.serviceWorker.controller) return; // first install
+          banner.hidden = false;
+        };
+
+        if (reg.waiting) offerUpdate();
+
+        reg.addEventListener('updatefound', () => {
+          const worker = reg.installing;
+          if (!worker) return;
+          worker.addEventListener('statechange', () => {
+            if (worker.state === 'installed') offerUpdate();
+          });
+        });
+
+        updateBtn.addEventListener('click', () => {
+          if (!reg.waiting) return;
+          updateBtn.disabled = true;
+          reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+        });
+      }).catch(() => { /* app still works online */ });
+    });
   }
 
   function updateInitialOutputs() { updateOutputs(); }
