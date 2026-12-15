@@ -605,7 +605,7 @@ html[dir="rtl"] .switch-row input:checked + .switch-track::after { transform: tr
   background: var(--muted);
 }
 
-.dot-low { background: var(--low); }
+.dot-low { background: var(--muted); }   /* neutral: low flags are not 'good news' */
 .dot-medium { background: var(--medium); }
 .dot-high { background: var(--high); }
 
