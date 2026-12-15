@@ -57,13 +57,17 @@ saved in `localStorage`. Choosing `اردو` sets `dir="rtl"` and `lang="ur"` on
 page and switches to a Nastaliq-friendly font. All strings are in one
 dictionary at the top of `app.js`.
 
-## Optional anonymous usage counter
+## Anonymous usage counter
 
 `app.js` has a Supabase block at the bottom that logs only anonymous events:
-`{ tool_used, language, created_at }`. It is **off by default**: both
-`SUPABASE_URL` and `SUPABASE_ANON_KEY` are empty, so the app makes no network
-requests. The setup SQL is in the comment above the block. Use only the public
-anon key, never the service-role key.
+`{ tool_used, language, created_at }`. It is **on** and points at the project
+`escudo-privado-counter`. The privacy badge in the app tells users this.
+
+The table has row level security on. The public anon key can insert rows but
+cannot read, update or delete them. To turn the counter off, clear
+`SUPABASE_URL` and `SUPABASE_ANON_KEY` in `app.js`; the app then makes no
+network requests. The table setup SQL is in the comment above the block. Use
+only the public anon key, never the service-role key.
 
 ## Tests
 

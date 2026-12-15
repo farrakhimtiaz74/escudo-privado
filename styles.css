@@ -929,3 +929,5 @@ html[dir="rtl"] .hl-term { unicode-bidi: isolate; }
 .verify { margin-block: 24px 8px; padding: 14px 18px; }
 .verify summary { cursor: pointer; font-weight: 800; color: var(--c-primary); }
 .verify ol { margin: 12px 0 0; padding-inline-start: 22px; display: grid; gap: 8px; color: var(--muted); font-size: 0.92rem; }
+
+.counter-note { font-size: 0.78rem; opacity: 0.85; margin-top: 6px; }

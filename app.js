@@ -118,6 +118,7 @@
       cardReasons: 'Motivos',
       cardNoReasons: 'Sin señales claras, pero verifica siempre.',
       cardFooter: 'Analizado en el dispositivo con Escudo Privado',
+      counterDisclosure: 'Se envían recuentos anónimos de uso (solo el nombre de la herramienta y el idioma). Tus fotos, textos y contraseñas nunca se envían.',
       cardTitleLow: 'Revisión de seguridad',
       useLast: 'Usar la última foto',
       clearAll: 'Borrar todo',
@@ -341,6 +342,7 @@
       cardReasons: 'وجوہات',
       cardNoReasons: 'کوئی واضح علامت نہیں، پھر بھی تصدیق کریں۔',
       cardFooter: 'Escudo Privado کے ذریعے آلے پر جانچا گیا',
+      counterDisclosure: 'گمنام استعمال کے اعداد و شمار بھیجے جاتے ہیں (صرف ٹول کا نام اور زبان)۔ آپ کی تصاویر، متن اور پاس ورڈز کبھی نہیں بھیجے جاتے۔',
       cardTitleLow: 'حفاظتی جانچ',
       useLast: 'پچھلی تصویر استعمال کریں',
       clearAll: 'سب کچھ صاف کریں',
@@ -564,6 +566,7 @@
       cardReasons: 'Reasons',
       cardNoReasons: 'No clear signs, but always verify.',
       cardFooter: 'Checked on-device with Escudo Privado',
+      counterDisclosure: 'Anonymous usage counts are sent (only the tool name and language). Your photos, text and passwords are never sent.',
       cardTitleLow: 'Safety check',
       useLast: 'Use last photo',
       clearAll: 'Clear everything',
@@ -2578,8 +2581,8 @@
    *   2. Paste your Project URL and the public anon key below.
    *      Never use the service_role key in a client app.
    * ======================================================================= */
-  const SUPABASE_URL = '';        // e.g. 'https://your-project-ref.supabase.co'
-  const SUPABASE_ANON_KEY = '';   // e.g. 'eyJhbGciOi...' (public anon key)
+  const SUPABASE_URL = 'https://ulfpreulwbemamgrefqp.supabase.co';
+  const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVsZnByZXVsd2JlbWFtZ3JlZnFwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTczMjA2NTksImV4cCI6MjExMjg5NjY1OX0.-1nk-0wFXORDE9uRiHpNOBPjX22S-jZi5aUTetdLJ6s';  // public anon key (safe in the browser)
 
   function logUsage(toolUsed) {
     if (!SUPABASE_URL || !SUPABASE_ANON_KEY) return; // unconfigured: stay offline
