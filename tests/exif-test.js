@@ -1,6 +1,6 @@
 /* End-to-end test for the Photo Spy Report (EXIF reader) and metadata stripper.
    Usage:  BASE_URL=http://localhost:8080 node tests/exif-test.js
-   Needs Playwright with Chromium (see README in the test runner environment). */
+   Needs Playwright with Chromium. See the "Tests" section of README.md. */
 const path = require('path');
 const { chromium } = require('playwright');
 
