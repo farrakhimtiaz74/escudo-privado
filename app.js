@@ -118,6 +118,7 @@
       cardReasons: 'Motivos',
       cardNoReasons: 'Sin señales claras, pero verifica siempre.',
       cardFooter: 'Analizado en el dispositivo con Escudo Privado',
+      cardTitleLow: 'Revisión de seguridad',
       useLast: 'Usar la última foto',
       clearAll: 'Borrar todo',
       clearAllConfirm: 'Se borrarán las fotos, textos y contraseñas de esta página. ¿Continuar?',
@@ -340,6 +341,7 @@
       cardReasons: 'وجوہات',
       cardNoReasons: 'کوئی واضح علامت نہیں، پھر بھی تصدیق کریں۔',
       cardFooter: 'Escudo Privado کے ذریعے آلے پر جانچا گیا',
+      cardTitleLow: 'حفاظتی جانچ',
       useLast: 'پچھلی تصویر استعمال کریں',
       clearAll: 'سب کچھ صاف کریں',
       clearAllConfirm: 'اس صفحے کی تصاویر، متن اور پاس ورڈز ہٹا دیے جائیں گے۔ جاری رکھیں؟',
@@ -562,6 +564,7 @@
       cardReasons: 'Reasons',
       cardNoReasons: 'No clear signs, but always verify.',
       cardFooter: 'Checked on-device with Escudo Privado',
+      cardTitleLow: 'Safety check',
       useLast: 'Use last photo',
       clearAll: 'Clear everything',
       clearAllConfirm: 'This removes the photos, text and passwords from this page. Continue?',
@@ -1150,6 +1153,11 @@
     return host.replace(/[.\-_]/g, '').includes(kw.replace(/-/g, ''));
   }
 
+  /* The card says 'Scam alert' only when the result is not low risk. */
+  function cardTitle(risk) {
+    return t(risk === 'low' ? 'cardTitleLow' : 'cardTitle');
+  }
+
   function checkBrands(host, labels, add) {
     for (const brand of BRANDS) {
       const official = brand.official.some((d) => host === d || host.endsWith(`.${d}`));
@@ -1243,7 +1251,9 @@
       let path = `${url.pathname}${url.search}`;
       try { path = decodeURIComponent(path); } catch (_) { /* keep raw */ }
       path = path.toLowerCase();
-      const words = PRESSURE_WORDS.filter((w) => path.includes(w));
+      // Genuine sites of known services use words like 'factura' or 'cuenta' in their own paths.
+      const officialSite = BRANDS.some((b) => b.official.some((d) => host === d || host.endsWith(`.${d}`)));
+      const words = officialSite ? [] : PRESSURE_WORDS.filter((w) => path.includes(w));
       if (words.length) add('flagKeywords', 'low', { words: words.slice(0, 4).join(', ') });
     }
 
@@ -1411,7 +1421,7 @@
     ctx.fillStyle = '#ffffff';
 
     ctx.font = fontFor(800, 84);
-    ctx.fillText(t('cardTitle'), L, 90);
+    ctx.fillText(cardTitle(res.risk), L, 90);
 
     // Risk pill
     ctx.font = fontFor(800, 46);
@@ -1469,7 +1479,7 @@
   async function onCardShare() {
     if (!state.card) return;
     const blob = await canvasToBlob(state.card, 'image/png');
-    await shareOrDownload(blob, 'escudo-alerta.png', t('cardTitle'));
+    await shareOrDownload(blob, 'escudo-alerta.png', cardTitle(state.link.res ? state.link.res.risk : 'high'));
   }
 
   /* Plain-text version of the alert, ready to paste into a chat. */
@@ -1478,7 +1488,7 @@
     if (!res) return;
     const reasons = res.flags.slice(0, 4).map((f) => `• ${t(f.key, f.vars)}`);
     const text = [
-      t('cardTitle'),
+      cardTitle(res.risk),
       `${t('cardRiskLabel')}: ${t(RISK_KEY[res.risk])}`,
       ...(reasons.length ? reasons : [t('cardNoReasons')]),
       t('cardFooter')

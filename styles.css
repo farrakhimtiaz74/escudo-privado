@@ -676,21 +676,21 @@ input[dir="ltr"],
    stats, segmented controls, quiz, score
    ========================================================================= */
 
+/* All seven tools stay visible: the tab bar wraps into a grid instead of
+   hiding the last tools off to the side of a horizontal scroll. */
 .tabs {
-  display: flex;
-  grid-template-columns: none;
-  overflow-x: auto;
-  scrollbar-width: none;
-  -webkit-overflow-scrolling: touch;
-  scroll-snap-type: x proximity;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  overflow: visible;
 }
-.tabs::-webkit-scrollbar { display: none; }
 .tab {
-  flex: 0 0 auto;
-  white-space: nowrap;
-  scroll-snap-align: start;
+  min-width: 0;
+  white-space: normal;
+  text-align: center;
+  line-height: 1.2;
   font-size: 0.85rem;
-  padding: 8px 14px;
+  padding: 8px 6px;
 }
 
 .alert {
