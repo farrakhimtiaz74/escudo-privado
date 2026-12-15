@@ -1309,6 +1309,16 @@
     $('#linkInput').focus();
   }
 
+  /* Canvas draws text with whatever font is loaded at that moment. Wait for the
+     Urdu Nastaliq face first so cards do not fall back to a Latin font. */
+  async function ensureCanvasFont() {
+    if (state.lang !== 'ur' || !document.fonts || !document.fonts.load) return;
+    try {
+      await document.fonts.load('700 40px "Noto Nastaliq Urdu"');
+      await document.fonts.load('500 40px "Noto Nastaliq Urdu"');
+    } catch (_) { /* offline: the system fallback is used */ }
+  }
+
   /* -------- Shareable warning card (Canvas, 1080×1080) -------- */
   function buildWarningCard(res) {
     const W = 1080;
@@ -1375,8 +1385,9 @@
     return c;
   }
 
-  function onCardBuild() {
+  async function onCardBuild() {
     if (!state.link.res) return;
+    await ensureCanvasFont();
     const canvas = buildWarningCard(state.link.res);
     state.card = canvas;
     const preview = $('#cardPreview');
@@ -2009,8 +2020,9 @@
     return c;
   }
 
-  function getScoreCard() {
+  async function getScoreCard() {
     if (!state.scoreCard) {
+      await ensureCanvasFont();
       const score = quizScore();
       state.scoreCard = buildScoreCard(score, t(rankKey(score)));
     }
@@ -2018,13 +2030,13 @@
   }
 
   async function onScoreShare() {
-    const blob = await canvasToBlob(getScoreCard(), 'image/png');
+    const blob = await canvasToBlob(await getScoreCard(), 'image/png');
     await shareOrDownload(blob, 'escudo-puntuacion.png', t('scoreCardCaption'));
     logUsage('privacy_score');
   }
 
   async function onScoreDownload() {
-    const blob = await canvasToBlob(getScoreCard(), 'image/png');
+    const blob = await canvasToBlob(await getScoreCard(), 'image/png');
     downloadBlob(blob, 'escudo-puntuacion.png');
     logUsage('privacy_score');
   }
