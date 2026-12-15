@@ -913,3 +913,14 @@ body.font-urdu .tips { font-size: 1.02rem; }
 
 html[dir="rtl"] .hl-url,
 html[dir="rtl"] .hl-term { unicode-bidi: isolate; }
+
+/* "What it does / what it does not do" note under each tool title */
+.how {
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border-inline-start: 4px solid var(--c-primary);
+  color: var(--muted);
+  font-size: 0.88rem;
+  margin-block-end: 14px;
+}
