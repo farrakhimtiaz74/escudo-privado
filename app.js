@@ -1260,7 +1260,7 @@
     // One flag per scam-phrase category (first example shown).
     for (const cat of Object.keys(TRIGGERS)) {
       const hit = hits.find((h) => h.cat === cat);
-      if (hit) add('flagTrigger', hit.level, { cat: t(cat), word: hit.word });
+      if (hit) add('flagTrigger', hit.level, { cat: t(cat), word: hit.word, catKey: cat });
     }
 
     const count = (lvl) => flags.filter((f) => f.level === lvl).length;
@@ -1397,7 +1397,78 @@
   }
 
   /* -------- Shareable warning card (Canvas, 1080×1080) -------- */
-  function buildWarningCard(res) {
+  /* Emojis chosen from the flag that produced each reason. */
+  const FLAG_EMOJI = {
+    flagBrand: '🏦', flagTypo: '🔤', flagIp: '🔢', flagHttp: '🔓', flagNoProtocol: '🔗',
+    flagUserinfo: '👤', flagShortener: '✂️', flagPunycode: '🌐', flagTld: '🌍',
+    flagSubdomains: '🧩', flagHyphens: '➖', flagKeywords: '⏰', flagTrigger: '🚨'
+  };
+  const TRIGGER_EMOJI = { trigUrgency: '⏰', trigThreat: '🚔', trigMoney: '🎁', trigData: '🔑' };
+  const RISK_EMOJI = { low: '✅', medium: '⚠️', high: '🚨' };
+
+  /* Emojis chosen from the words in the message itself (max 6). */
+  const TEXT_EMOJI = [
+    { re: /banco|bank|bbva|santander|caixa|cuenta|account|بینک/i, e: '🏦' },
+    { re: /paquete|env[ií]o|parcel|package|correos|پارسل/i, e: '📦' },
+    { re: /factura|bill|invoice|recibo|انوائس/i, e: '🧾' },
+    { re: /multa|fine|polic[ií]a|police|جرمانہ/i, e: '🚔' },
+    { re: /premio|prize|gratis|free|انعام/i, e: '🎁' },
+    { re: /contrase[ñn]a|password|clave|\botp\b|pin\b|پاس ورڈ/i, e: '🔑' },
+    { re: /luz|electricidad|iberdrola|endesa|bijli/i, e: '💡' },
+    { re: /impuesto|hacienda|aeat|tax|ٹیکس/i, e: '🏛️' },
+    { re: /whatsapp|sms|mensaje|message|پیغام/i, e: '💬' },
+    { re: /urgente|urgent|hoy|today|فوری/i, e: '⏰' },
+    { re: /trabajo|empleo|job|ملازمت/i, e: '💼' },
+    { re: /coche|tr[áa]fico|dgt|car\b|گاڑی/i, e: '🚗' }
+  ];
+  const EMOJI_FONT = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+
+  function textEmojis(raw) {
+    const found = [];
+    // Spanish flag for links on .es domains or messages about Spain
+    if (/https?:\/\/[^\s/]*\.es(?=[\/\s:?#]|$)|espa[ñn]a|spain|hispania|\bdgt\b|hacienda|seg-social|correos/i.test(raw)) {
+      found.push('🇪🇸');
+    }
+    for (const { re, e } of TEXT_EMOJI) {
+      if (found.length >= 6) break;
+      if (re.test(raw) && !found.includes(e)) found.push(e);
+    }
+    return found;
+  }
+
+  function flagEmoji(f) {
+    if (f.key === 'flagTrigger') return TRIGGER_EMOJI[f.vars.catKey] || FLAG_EMOJI.flagTrigger;
+    return FLAG_EMOJI[f.key] || '⚠️';
+  }
+
+  /* Largest emoji size (<= maxSize) at which the whole row fits maxW. */
+  function fitEmojiRow(ctx, list, maxW, maxSize) {
+    if (!list.length) return maxSize;
+    let size = maxSize;
+    while (size > 28) {
+      ctx.font = `${size}px ${EMOJI_FONT}`;
+      const gap = size * 0.25;
+      const w = list.reduce((a, e) => a + ctx.measureText(e).width, 0) + gap * (list.length - 1);
+      if (w <= maxW) break;
+      size -= 4;
+    }
+    return size;
+  }
+
+  /* Lays out the reasons at one font size. Returns the lines and the height used. */
+  function layoutReasons(ctx, items, size, textW, lineH) {
+    ctx.font = `500 ${size}px ${state.lang === 'ur' ? URDU_FONT : FONT_STACK}`;
+    const rows = [];
+    let height = 0;
+    for (const it of items) {
+      const lines = wrapText(ctx, it.text, textW);
+      rows.push({ emoji: it.emoji, lines });
+      height += lines.length * lineH + 18;
+    }
+    return { rows, height };
+  }
+
+  function buildWarningCard(res, raw = state.link.raw || '') {
     const W = 1080;
     const H = 1080;
     const M = 80;
@@ -1415,6 +1486,8 @@
     ctx.fillRect(0, 0, W, H);
 
     const L = rtl ? W - M : M;
+    const CONTENT_W = W - 2 * M;
+    const dir = rtl ? -1 : 1;
     ctx.direction = rtl ? 'rtl' : 'ltr';
     ctx.textAlign = rtl ? 'right' : 'left';
     ctx.textBaseline = 'top';
@@ -1423,10 +1496,10 @@
     ctx.font = fontFor(800, 84);
     ctx.fillText(cardTitle(res.risk), L, 90);
 
-    // Risk pill
+    // Risk pill with a matching emoji
     ctx.font = fontFor(800, 46);
-    const pillText = `${t('cardRiskLabel')}: ${t(RISK_KEY[res.risk])}`;
-    const pw = ctx.measureText(pillText).width + 56;
+    const pillText = `${RISK_EMOJI[res.risk]} ${t('cardRiskLabel')}: ${t(RISK_KEY[res.risk])}`;
+    const pw = Math.min(ctx.measureText(pillText).width + 56, CONTENT_W);
     const px = rtl ? L - pw : L;
     ctx.fillStyle = '#ffffff';
     roundRectPath(ctx, px, 220, pw, 84, 42);
@@ -1435,23 +1508,76 @@
     ctx.textAlign = 'center';
     ctx.fillText(pillText, px + pw / 2, 240);
     ctx.textAlign = rtl ? 'right' : 'left';
-
-    // Reasons
     ctx.fillStyle = '#ffffff';
-    let y = 370;
+
+    // Emoji row chosen from the message text; shrinks to fit the card width
+    const emojis = textEmojis(raw);
+    let y = 350;
+    if (emojis.length) {
+      const size = fitEmojiRow(ctx, emojis, CONTENT_W, 84);
+      ctx.font = `${size}px ${EMOJI_FONT}`;
+      const gap = size * 0.25;
+      let x = L;
+      for (const e of emojis) {
+        ctx.fillText(e, x, y);
+        x += dir * (ctx.measureText(e).width + gap);
+      }
+      y += size + 40;
+    }
+
+    // Reasons: each gets the emoji of its flag; text steps down until all fit
     ctx.font = fontFor(700, 48);
     ctx.fillText(t('cardReasons'), L, y);
     y += 74;
-    const reasons = res.flags.slice(0, 4).map((f) => t(f.key, f.vars));
-    if (!reasons.length) reasons.push(t('cardNoReasons'));
-    ctx.font = fontFor(500, 40);
-    for (const r of reasons) {
-      for (const line of wrapText(ctx, `• ${r}`, W - 2 * M)) {
-        if (y > H - 260) break;
-        ctx.fillText(line, L, y);
-        y += 56;
+    const items = res.flags.slice(0, 6).map((f) => ({ emoji: flagEmoji(f), text: t(f.key, f.vars) }));
+    if (!items.length) items.push({ emoji: '✅', text: t('cardNoReasons') });
+
+    const bottom = H - 190;
+    let chosen = null;
+    for (let size = 46; size >= 24; size -= 2) {
+      ctx.font = `500 ${size}px ${EMOJI_FONT}`;
+      const emojiW = Math.max(...items.map((it) => ctx.measureText(it.emoji).width));
+      const textW = CONTENT_W - emojiW - 20;
+      const lineH = Math.round(size * 1.3);
+      const laid = layoutReasons(ctx, items, size, textW, lineH);
+      if (y + laid.height <= bottom) { chosen = { ...laid, size, lineH, emojiW, textW }; break; }
+    }
+    if (!chosen) { // smallest size; keep as many reasons as fit and say how many were left out
+      const size = 24;
+      ctx.font = `500 ${size}px ${EMOJI_FONT}`;
+      const emojiW = Math.max(...items.map((it) => ctx.measureText(it.emoji).width));
+      const textW = CONTENT_W - emojiW - 20;
+      const lineH = Math.round(size * 1.3);
+      const laid = layoutReasons(ctx, items, size, textW, lineH);
+      const fit = [];
+      let h = 0;
+      for (const row of laid.rows) {
+        if (y + h + row.lines.length * lineH > bottom) break;
+        fit.push(row);
+        h += row.lines.length * lineH + 18;
       }
-      y += 16;
+      chosen = { rows: fit, size, lineH, emojiW, textW, height: h };
+      chosen.more = laid.rows.length - fit.length;
+    }
+
+    ctx.font = `500 ${chosen.size}px ${state.lang === 'ur' ? URDU_FONT : FONT_STACK}`;
+    for (const row of chosen.rows) {
+      ctx.font = `500 ${chosen.size}px ${EMOJI_FONT}`;
+      const ex = rtl ? L : L;
+      ctx.fillText(row.emoji, ex, y);
+      ctx.font = `500 ${chosen.size}px ${state.lang === 'ur' ? URDU_FONT : FONT_STACK}`;
+      const tx = rtl ? L - chosen.emojiW - 20 : L + chosen.emojiW + 20;
+      for (const line of row.lines) {
+        ctx.fillText(line, tx, y);
+        y += chosen.lineH;
+      }
+      y += 18;
+    }
+    if (chosen.more > 0) {
+      ctx.font = `500 ${chosen.size}px ${state.lang === 'ur' ? URDU_FONT : FONT_STACK}`;
+      ctx.globalAlpha = 0.85;
+      ctx.fillText(`+${chosen.more}`, L, y);
+      ctx.globalAlpha = 1;
     }
 
     // Footer
