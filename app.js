@@ -118,6 +118,8 @@
       cardReasons: 'Motivos',
       cardNoReasons: 'Sin señales claras, pero verifica siempre.',
       cardFooter: 'Analizado en el dispositivo con Escudo Privado',
+      cardCopy: 'Copiar texto',
+      copyError: 'No se pudo copiar. Selecciónalo manualmente.',
 
       metaTitle: 'Qué revela tu foto',
       metaHelp: 'Lee los datos ocultos (EXIF) de una foto JPEG sin subirla, y elimínalos antes de compartir.',
@@ -323,6 +325,8 @@
       cardReasons: 'وجوہات',
       cardNoReasons: 'کوئی واضح علامت نہیں، پھر بھی تصدیق کریں۔',
       cardFooter: 'Escudo Privado کے ذریعے آلے پر جانچا گیا',
+      cardCopy: 'متن کاپی کریں',
+      copyError: 'کاپی نہیں ہو سکا۔ دستی طور پر منتخب کریں۔',
 
       metaTitle: 'آپ کی تصویر کیا ظاہر کرتی ہے',
       metaHelp: 'JPEG تصویر کا پوشیدہ (EXIF) ڈیٹا بغیر اپلوڈ کیے پڑھیں، اور شیئر کرنے سے پہلے اسے حذف کریں۔',
@@ -528,6 +532,8 @@
       cardReasons: 'Reasons',
       cardNoReasons: 'No clear signs, but always verify.',
       cardFooter: 'Checked on-device with Escudo Privado',
+      cardCopy: 'Copy text',
+      copyError: 'Could not copy. Select it manually.',
 
       metaTitle: 'What your photo reveals',
       metaHelp: 'Read the hidden data (EXIF) in a JPEG photo without uploading it, and remove it before sharing.',
@@ -1405,6 +1411,28 @@
     await shareOrDownload(blob, 'escudo-alerta.png', t('cardTitle'));
   }
 
+  /* Plain-text version of the alert, ready to paste into a chat. */
+  async function onCardCopy() {
+    const res = state.link.res;
+    if (!res) return;
+    const reasons = res.flags.slice(0, 4).map((f) => `• ${t(f.key, f.vars)}`);
+    const text = [
+      t('cardTitle'),
+      `${t('cardRiskLabel')}: ${t(RISK_KEY[res.risk])}`,
+      ...(reasons.length ? reasons : [t('cardNoReasons')]),
+      t('cardFooter')
+    ].join('\n');
+    const msg = $('#linkMsg');
+    try {
+      await navigator.clipboard.writeText(text);
+      msg.className = 'msg ok';
+      msg.textContent = t('copied');
+    } catch (_) {
+      msg.className = 'msg';
+      msg.textContent = t('copyError');
+    }
+  }
+
   async function onCardDownload() {
     if (!state.card) return;
     const blob = await canvasToBlob(state.card, 'image/png');
@@ -2149,6 +2177,7 @@
     $('#cardBtn').addEventListener('click', onCardBuild);
     $('#cardShare').addEventListener('click', onCardShare);
     $('#cardDownload').addEventListener('click', onCardDownload);
+    $('#cardCopy').addEventListener('click', onCardCopy);
 
     // 3. Photo spy report + metadata stripper
     $('#metaFile').addEventListener('change', (e) => {
